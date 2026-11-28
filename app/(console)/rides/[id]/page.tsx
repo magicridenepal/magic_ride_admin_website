@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Ride details" };
 
 export default function RideDetailPage() {
   return (
-    <Suspense fallback={<DetailSkeleton />}>
+    <Suspense fallback={<DetailSkeleton label="Loading ride…" />}>
       <RideDetailView />
     </Suspense>
   );

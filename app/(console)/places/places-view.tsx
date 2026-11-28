@@ -9,7 +9,8 @@ import { useCursorList } from "@/lib/hooks";
 import { dateTime, num, relativeTime, str } from "@/lib/format";
 import { CursorPager } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Button, Card, cx, Skeleton, StatusBadge } from "@/components/ui/primitives";
+import { Button, Card, cx, StatusBadge } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
 
@@ -88,11 +89,7 @@ export function PlacesView() {
           {list.error ? (
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           ) : list.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-20 w-full" />
-              ))}
-            </div>
+            <LogoLoader label="Loading reports…" />
           ) : items.length === 0 ? (
             <EmptyState
               title={status === "open" ? "No open reports" : "Nothing here"}

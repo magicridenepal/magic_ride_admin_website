@@ -123,4 +123,12 @@ export const RIDE_STATUSES = [
   "no_driver",
 ];
 
-export const KYC_STATUSES = ["submitted", "pending", "approved", "rejected", "suspended"];
+/** Backend Driver.kyc_status values. "pending" = submitted and waiting for review; "draft" = not submitted yet. */
+export const KYC_STATUSES = ["pending", "draft", "approved", "rejected", "suspended"];
+export const KYC_LABELS: Record<string, string> = {
+  pending: "Awaiting review",
+  draft: "Not submitted",
+  approved: "Approved",
+  rejected: "Rejected",
+  suspended: "Suspended",
+};

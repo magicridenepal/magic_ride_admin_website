@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Driver" };
 
 export default function DriverDetailPage() {
   return (
-    <Suspense fallback={<DetailSkeleton />}>
+    <Suspense fallback={<DetailSkeleton label="Loading driver…" />}>
       <DriverDetailView />
     </Suspense>
   );

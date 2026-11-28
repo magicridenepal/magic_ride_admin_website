@@ -7,7 +7,8 @@ import { useCursorList, useDebounced } from "@/lib/hooks";
 import { dateTime, pick, relativeTime, str } from "@/lib/format";
 import { CursorPager } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Badge, Button, Card, cx, Input, Select, Skeleton, type Tone } from "@/components/ui/primitives";
+import { Badge, Button, Card, cx, Input, Select, type Tone } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { IdChip } from "@/components/ui/details";
 import { PersonCell } from "@/components/entities";
 
@@ -81,11 +82,7 @@ export function AuditView() {
         {list.error ? (
           <ErrorState error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
-          <div className="space-y-2 p-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-12" />
-            ))}
-          </div>
+          <LogoLoader label="Loading audit log…" />
         ) : items.length === 0 ? (
           <EmptyState title="No audit entries" />
         ) : (

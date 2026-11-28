@@ -10,7 +10,8 @@ import { dateTime, str } from "@/lib/format";
 import { ROLE_LABELS, useAdminMe } from "@/lib/hooks";
 import { CopyButton, KeyValue } from "@/components/ui/details";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Skeleton } from "@/components/ui/primitives";
+import { Avatar, Badge, Button, Card, CardHeader, Field, Input } from "@/components/ui/primitives";
+import { LogoLoader, LogoSpinner } from "@/components/ui/logo-spinner";
 
 function TotpSetup({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
@@ -59,7 +60,9 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={qr} alt="2FA QR code" width={180} height={180} className="rounded-lg border border-border bg-white p-2" />
         ) : (
-          <Skeleton className="size-[180px]" />
+          <div className="flex size-[180px] items-center justify-center rounded-lg border border-border text-primary">
+            <LogoSpinner size={44} label="Loading QR code" />
+          </div>
         )}
       </div>
       <div className="space-y-4">
@@ -113,7 +116,7 @@ export function AccountView() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-6">
           {!p ? (
-            <Skeleton className="h-40" />
+            <LogoLoader label="" size={40} className="py-8" />
           ) : (
             <div className="flex flex-col items-center text-center">
               <Avatar name={p.fullName ?? p.email} size={72} />
@@ -183,7 +186,7 @@ export function AccountView() {
                   ]}
                 />
               ) : (
-                <Skeleton className="h-24" />
+                <LogoLoader label="" size={40} className="py-8" />
               )}
             </div>
           </Card>

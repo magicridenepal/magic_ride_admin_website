@@ -1,14 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, LogOut, Menu, RefreshCw, ShieldCheck, WifiOff, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
 import { api, logout, toPage } from "@/lib/api";
 import { ROLE_LABELS, useAdminMe } from "@/lib/hooks";
 import { Avatar, cx } from "@/components/ui/primitives";
+import { LogoSpinner } from "@/components/ui/logo-spinner";
+import { CommandSearch } from "./command-search";
 import { NAV } from "./nav";
 
 function useOpenSosCount() {
@@ -18,6 +21,124 @@ function useOpenSosCount() {
     refetchInterval: 30_000,
     retry: false,
   });
+}
+
+/**
+ * Alerts staff on any page when a new SOS arrives: a toast with a "View" action and the
+ * open count in the browser tab title, so a backgrounded tab still shows it.
+ */
+function useSosAlerts(count: number | undefined) {
+  const router = useRouter();
+  const prev = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (count === undefined) return;
+    if (prev.current !== undefined && count > prev.current) {
+      const added = count - prev.current;
+      toast.error(added === 1 ? "New SOS alert" : `${added} new SOS alerts`, {
+        description: "A rider or driver needs help right now.",
+        duration: 15_000,
+        action: { label: "View", onClick: () => router.push("/sos") },
+      });
+    }
+    prev.current = count;
+  }, [count, router]);
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\+?\) /, "");
+    document.title = count ? `(${count >= 100 ? "99+" : count}) ${base}` : base;
+  });
+}
+
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+
+/** Logo spinner while anything refreshes in the background, a refresh-all button, and an offline warning. */
+function SyncStatus() {
+  const qc = useQueryClient();
+  const fetching = useIsFetching();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  if (!online) {
+    return (
+      <span className="flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger">
+        <WifiOff className="size-3.5" /> Offline
+      </span>
+    );
+  }
+  return (
+    <button
+      onClick={() => qc.invalidateQueries()}
+      disabled={fetching > 0}
+      title="Refresh all data on this page"
+      className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-default"
+    >
+      {fetching > 0 ? (
+        <>
+          <LogoSpinner size={20} className="text-primary" label="Syncing" />
+          <span className="hidden sm:inline">Syncing…</span>
+        </>
+      ) : (
+        <>
+          <RefreshCw className="size-3.5" />
+          <span className="hidden sm:inline">Refresh</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/** "Section / Page" for the header, from the nav config. */
+function PageTitle() {
+  const pathname = usePathname() ?? "";
+  const all = NAV.flatMap((g) => g.items.map((i) => ({ ...i, section: g.section })));
+  const hit = all.filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  if (!hit) {
+    if (pathname !== "/account") return null;
+    return (
+      <p className="hidden items-center gap-1.5 truncate text-sm md:flex">
+        <span className="text-subtle">Account</span>
+        <span className="text-border-strong">/</span>
+        <span className="font-medium text-fg">Account &amp; security</span>
+      </p>
+    );
+  }
+  const detail = pathname !== hit.href;
+  return (
+    <p className="hidden min-w-0 items-center gap-1.5 truncate text-sm md:flex">
+      <span className="text-subtle">{hit.section}</span>
+      <span className="text-border-strong">/</span>
+      {detail ? (
+        <>
+          <Link href={hit.href} className="text-muted hover:text-fg">
+            {hit.label}
+          </Link>
+          <span className="text-border-strong">/</span>
+          <span className="font-medium text-fg">Details</span>
+        </>
+      ) : (
+        <span className="font-medium text-fg">{hit.label}</span>
+      )}
+    </p>
+  );
+}
+
+/** Thin animated bar under the header while data loads. */
+function TopProgress() {
+  const fetching = useIsFetching();
+  return (
+    <div
+      className={cx(
+        "pointer-events-none absolute inset-x-0 -bottom-px h-0.5 overflow-hidden transition-opacity",
+        fetching ? "opacity-100" : "opacity-0",
+      )}
+    >
+      <div className="top-progress h-full w-1/3 rounded-full bg-primary" />
+    </div>
+  );
 }
 
 function isActive(pathname: string, href: string) {
@@ -179,6 +300,8 @@ function UserMenu() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { data: sosCount } = useOpenSosCount(); // same query as the sidebar badge (shared cache)
+  useSosAlerts(sosCount);
 
   return (
     <div className="flex min-h-screen">
@@ -203,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur sm:px-6">
           <button
             className="rounded-md p-1.5 text-muted hover:bg-surface-2 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -211,10 +334,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" />
           </button>
-          <div className="hidden items-center gap-2 text-xs text-muted lg:flex">
-            <span className="size-2 rounded-full bg-success" /> Production API
+          <div className="min-w-0 lg:w-56">
+            <Suspense fallback={null}>
+              <PageTitle />
+            </Suspense>
           </div>
-          <UserMenu />
+          <div className="flex min-w-0 flex-1 justify-center">
+            <CommandSearch />
+          </div>
+          <div className="flex items-center gap-1">
+            <SyncStatus />
+            <UserMenu />
+          </div>
+          <TopProgress />
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>

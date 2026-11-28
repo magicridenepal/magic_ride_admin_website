@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Loader2 } from "lucide-react";
+import { LogoSpinner } from "./logo-spinner";
 import {
   forwardRef,
   type ButtonHTMLAttributes,
@@ -54,7 +54,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       {...rest}
     >
-      {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
+      {loading ? <LogoSpinner size={size === "sm" ? 18 : 20} label="Working" /> : icon}
       {children}
     </button>
   );

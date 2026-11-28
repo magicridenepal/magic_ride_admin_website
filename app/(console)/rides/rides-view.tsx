@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Search, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useCursorList, useDebounced } from "@/lib/hooks";
 import { dateTime, money, relativeTime } from "@/lib/format";
@@ -19,7 +19,14 @@ export function RidesView() {
   const [status, setStatus] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [phone, setPhone] = useState("");
+  // ?phone= lets the global search open this list pre-filtered
+  const urlPhone = useSearchParams().get("phone") ?? "";
+  const [phone, setPhone] = useState(urlPhone);
+  const [seenPhone, setSeenPhone] = useState(urlPhone);
+  if (seenPhone !== urlPhone) {
+    setSeenPhone(urlPhone);
+    setPhone(urlPhone);
+  }
   const debouncedPhone = useDebounced(phone.trim());
 
   const list = useCursorList<AnyRecord>(

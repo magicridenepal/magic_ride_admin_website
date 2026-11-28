@@ -10,7 +10,9 @@ import { api, type AnyRecord } from "@/lib/api";
 import { dateTime, humanize, isMoneyKey, money, num, pick, str } from "@/lib/format";
 import { km, minutes, rideMap } from "@/lib/mappers";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Field, Input, Skeleton, StatusBadge, Textarea } from "@/components/ui/primitives";
+import { Button, Card, CardHeader, Field, Input, StatusBadge, Textarea } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
+import { stripLeadingZeros } from "@/components/ui/number-input";
 import { AutoFields, IdChip, KeyValue, RawJson } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
 import { PersonCell, RouteCell, VehicleTag } from "@/components/entities";
@@ -118,7 +120,7 @@ function AdjustFareModal({ ride, open, onClose }: { ride: AnyRecord; open: boole
           )}
         </div>
         <Field label="New total (Rs)" hint="Enter rupees; stored as paisa.">
-          <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(stripLeadingZeros(e.target.value))} />
         </Field>
         <Field label="Reason" hint="Minimum 3 characters. Visible to finance and in the audit log.">
           <Textarea
@@ -182,10 +184,7 @@ export function RideDetailView() {
       />
 
       {!ride ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-80 lg:col-span-2" />
-          <Skeleton className="h-80" />
-        </div>
+        <LogoLoader label="Loading ride…" fullPage />
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">

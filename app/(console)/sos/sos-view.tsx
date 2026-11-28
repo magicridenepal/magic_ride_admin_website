@@ -11,7 +11,8 @@ import { dateTime, relativeTime } from "@/lib/format";
 import { sosMap } from "@/lib/mappers";
 import { CursorPager } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Badge, Button, Card, cx, Field, Skeleton, StatusBadge, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, cx, Field, StatusBadge, Textarea } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
 import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
@@ -81,11 +82,7 @@ export function SosView() {
           {list.error ? (
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           ) : list.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-24 w-full" />
-              ))}
-            </div>
+            <LogoLoader label="Loading SOS alerts…" />
           ) : items.length === 0 ? (
             <EmptyState
               title={status === "open" ? "No open alerts" : "No alerts"}

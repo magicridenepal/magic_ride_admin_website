@@ -25,7 +25,8 @@ import { findRows, findTotals, labelFor, toRevenuePoints } from "@/lib/reports";
 import { useAdminMe, useClientValue } from "@/lib/hooks";
 import { BarChart } from "@/components/ui/bar-chart";
 import { EmptyState, ErrorState, PageHeader, StatCard } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Skeleton, StatusBadge } from "@/components/ui/primitives";
+import { Button, Card, CardHeader, StatusBadge } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { PersonCell, RouteCell, VehicleTag } from "@/components/entities";
 
@@ -95,7 +96,7 @@ export function DashboardView() {
 
   const kycQueue = useQuery({
     queryKey: ["dash-kyc"],
-    queryFn: async () => toPage(await api.get("drivers", { kycStatus: "submitted", limit: 5 })).items,
+    queryFn: async () => toPage(await api.get("drivers", { kycStatus: "pending", limit: 5 })).items,
   });
 
   const tiles = flattenSummary(summary.data).slice(0, 8);
@@ -188,7 +189,7 @@ export function DashboardView() {
             {revenue.error ? (
               <ErrorState error={revenue.error} onRetry={() => revenue.refetch()} />
             ) : revenue.isLoading ? (
-              <Skeleton className="h-[220px] w-full" />
+              <LogoLoader label="Loading chart…" className="h-[220px]" />
             ) : points.length ? (
               <BarChart
                 data={points}
@@ -220,11 +221,7 @@ export function DashboardView() {
           {openSos.error ? (
             <ErrorState error={openSos.error} />
           ) : openSos.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
+            <LogoLoader label="Loading…" />
           ) : openSos.data?.length ? (
             <ul className="divide-y divide-border">
               {openSos.data.map((s) => (
@@ -264,11 +261,7 @@ export function DashboardView() {
           {recentRides.error ? (
             <ErrorState error={recentRides.error} />
           ) : recentRides.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <LogoLoader label="Loading…" />
           ) : recentRides.data?.length ? (
             <ul className="divide-y divide-border">
               {recentRides.data.map((r) => (
@@ -310,11 +303,7 @@ export function DashboardView() {
           {kycQueue.error ? (
             <ErrorState error={kycQueue.error} />
           ) : kycQueue.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <LogoLoader label="Loading…" />
           ) : kycQueue.data?.length ? (
             <ul className="divide-y divide-border">
               {kycQueue.data.map((d) => (

@@ -135,6 +135,33 @@ body {
   animation: pulse-ring 1.6s infinite;
 }
 
+/* Logo spinner (components/ui/logo-spinner.tsx) */
+@keyframes logo-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes logo-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.92); }
+}
+.logo-spin {
+  animation: logo-spin 0.9s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
+}
+.logo-breathe {
+  animation: logo-breathe 1.8s ease-in-out infinite;
+}
+/* Thin bar under the header while data refreshes in the background */
+@keyframes top-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.top-progress {
+  animation: top-progress 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-spin { animation-duration: 2.4s; }
+  .logo-breathe, .top-progress { animation: none; }
+}
+
 /* Leaflet tweaks */
 .leaflet-container {
   font-family: var(--font-sans);

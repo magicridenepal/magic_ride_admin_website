@@ -7,7 +7,8 @@ import { humanize } from "@/lib/format";
 import { findRows } from "@/lib/reports";
 import { AutoFields, formatValue, RawJson } from "@/components/ui/details";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Card, CardHeader, Skeleton } from "@/components/ui/primitives";
+import { Card, CardHeader } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 
 /** Splits the usage payload into one card per provider/service. */
 function groups(data: unknown): [string, unknown][] {
@@ -41,11 +42,7 @@ export function UsageView() {
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         </Card>
       ) : q.isLoading ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-44" />
-          ))}
-        </div>
+        <LogoLoader label="Loading usage…" />
       ) : g.length === 0 ? (
         <Card>
           <EmptyState title="No usage recorded" icon={<Plug className="size-5" />} />

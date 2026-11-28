@@ -12,7 +12,8 @@ import { RIDE_STATUSES } from "@/lib/mappers";
 import { findRows, findTotals, labelFor, toRevenuePoints } from "@/lib/reports";
 import { BarChart } from "@/components/ui/bar-chart";
 import { EmptyState, ErrorState, PageHeader, StatCard } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Input, Select, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, CardHeader, Input, Select } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 
 const PRESETS = [
   { label: "Today", days: 0 },
@@ -164,7 +165,7 @@ export function ReportsView() {
           {revenue.error ? (
             <ErrorState error={revenue.error} onRetry={() => revenue.refetch()} />
           ) : revenue.isPending ? (
-            <Skeleton className="h-[260px]" />
+            <LogoLoader label="Loading chart…" className="h-[260px]" />
           ) : points.length ? (
             <BarChart data={points} height={260} format={(v) => money(v, { decimals: false })} primaryLabel={labelFor(primaryKey)} secondaryLabel={labelFor(secondaryKey)} />
           ) : (
@@ -202,9 +203,7 @@ export function ReportsView() {
         {rides.error ? (
           <ErrorState error={rides.error} onRetry={() => rides.refetch()} />
         ) : rides.isPending ? (
-          <div className="p-5">
-            <Skeleton className="h-60" />
-          </div>
+          <LogoLoader label="Loading…" />
         ) : rideRows.length ? (
           <GenericTable rows={rideRows} />
         ) : (

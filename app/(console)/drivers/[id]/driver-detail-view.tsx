@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FileImage,
   FileText,
-  Loader2,
   ShieldX,
   Star,
   XCircle,
@@ -36,6 +35,7 @@ import { AutoFields, IdChip, KeyValue, RawJson } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
 import { VehicleTag } from "@/components/entities";
 import { DetailSkeleton } from "@/components/ui/page-skeleton";
+import { LogoSpinner } from "@/components/ui/logo-spinner";
 
 const COMMON_REASONS = [
   "Document image is blurry or unreadable",
@@ -88,7 +88,7 @@ function DocumentCard({
         className="relative flex aspect-[4/3] w-full items-center justify-center bg-surface-2"
       >
         {media.isLoading ? (
-          <Loader2 className="size-5 animate-spin text-subtle" />
+          <LogoSpinner size={40} className="text-primary" label="Loading document" />
         ) : url && !isPdf ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={docMap.type(doc) ?? "document"} className="h-full w-full object-cover" />
@@ -209,7 +209,7 @@ export function DriverDetailView() {
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       </Card>
     );
-  if (!q.data) return <DetailSkeleton />;
+  if (!q.data) return <DetailSkeleton label="Loading driver…" />;
 
   const d = q.data as AnyRecord;
   const docs = driverMap.documents(d);

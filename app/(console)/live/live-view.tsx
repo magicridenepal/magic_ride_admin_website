@@ -9,6 +9,7 @@ import { relativeTime, str } from "@/lib/format";
 import { latLng } from "@/lib/mappers";
 import { EmptyState, ErrorState, PageHeader, StatCard } from "@/components/ui/feedback";
 import { Button, Card, cx, StatusBadge } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
 import { PersonCell, VehicleTag } from "@/components/entities";
@@ -118,7 +119,9 @@ export function LiveView() {
         <Card className="order-2 overflow-hidden xl:order-1">
           {q.error ? (
             <ErrorState error={q.error} onRetry={() => q.refetch()} />
-          ) : drivers.length === 0 && !q.isLoading ? (
+          ) : q.isLoading ? (
+            <LogoLoader label="Finding online drivers…" />
+          ) : drivers.length === 0 ? (
             <EmptyState title="No drivers online" description="Drivers appear here when they go online in the driver app." />
           ) : (
             <ul className="scroll-thin max-h-[calc(100vh-320px)] min-h-40 divide-y divide-border overflow-y-auto">

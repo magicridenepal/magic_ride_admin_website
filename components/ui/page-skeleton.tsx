@@ -1,15 +1,6 @@
-import { Skeleton } from "./primitives";
+import { LogoLoader } from "./logo-spinner";
 
-/** Fallback for detail pages while route params resolve. */
-export function DetailSkeleton() {
-  return (
-    <div>
-      <Skeleton className="mb-4 h-4 w-28" />
-      <Skeleton className="mb-8 h-8 w-64" />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Skeleton className="h-80 lg:col-span-2" />
-        <Skeleton className="h-80" />
-      </div>
-    </div>
-  );
+/** Fallback for detail pages while route params / data resolve. */
+export function DetailSkeleton({ label = "Loading details…" }: { label?: string }) {
+  return <LogoLoader label={label} fullPage />;
 }

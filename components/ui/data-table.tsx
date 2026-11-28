@@ -2,7 +2,8 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, cx, Skeleton } from "./primitives";
+import { Button, cx } from "./primitives";
+import { LogoLoader } from "./logo-spinner";
 import { EmptyState, ErrorState } from "./feedback";
 
 export interface Column<T> {
@@ -22,7 +23,6 @@ export function DataTable<T>({
   onRowClick,
   rowKey,
   empty,
-  skeletonRows = 8,
 }: {
   columns: Column<T>[];
   rows: T[] | undefined;
@@ -32,6 +32,7 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
   rowKey: (row: T, index: number) => string;
   empty?: ReactNode;
+  /** @deprecated kept for callers; the logo loader replaced skeleton rows. */
   skeletonRows?: number;
 }) {
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
@@ -56,17 +57,15 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {loading && !rows
-            ? Array.from({ length: skeletonRows }).map((_, i) => (
-                <tr key={i} className="border-b border-border last:border-0">
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-3.5">
-                      <Skeleton className="h-4 w-full max-w-[140px]" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            : rows?.map((row, i) => (
+          {loading && !rows ? (
+            <tr>
+              <td colSpan={columns.length}>
+                <LogoLoader label="Loading…" className="py-16" />
+              </td>
+            </tr>
+          ) : null}
+          {!(loading && !rows) &&
+            rows?.map((row, i) => (
                 <tr
                   key={rowKey(row, i)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}

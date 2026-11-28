@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import type * as L from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui/primitives";
+import { LogoLoader } from "./ui/logo-spinner";
 
 export interface MapMarker {
   id: string;
@@ -339,6 +340,11 @@ function GoogleMapView({
   return (
     <div className={cx(MAP_CLASS, className)}>
       <div ref={containerRef} className="absolute inset-0" />
+      {!ready && !failed && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-surface-2">
+          <LogoLoader label="Loading map…" size={48} />
+        </div>
+      )}
       {failed && (
         <div className="absolute inset-0 grid place-items-center bg-surface-2 p-4 text-center text-sm text-muted">
           Google Maps couldn&apos;t load. Check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY and its website restrictions.

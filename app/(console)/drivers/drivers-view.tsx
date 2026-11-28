@@ -1,12 +1,12 @@
 "use client";
 
 import { Search, Star } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { AnyRecord } from "@/lib/api";
 import { useCursorList, useDebounced } from "@/lib/hooks";
 import { dateOnly, relativeTime } from "@/lib/format";
-import { driverMap, KYC_STATUSES } from "@/lib/mappers";
+import { driverMap, KYC_LABELS, KYC_STATUSES } from "@/lib/mappers";
 import { CursorPager, DataTable, type Column } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/feedback";
 import { Badge, Card, Input, StatusBadge } from "@/components/ui/primitives";
@@ -15,8 +15,18 @@ import { PersonCell, VehicleTag } from "@/components/entities";
 
 export function DriversView() {
   const router = useRouter();
-  const [kyc, setKyc] = useState<string>("submitted");
-  const [q, setQ] = useState("");
+  // ?q= and ?kyc= let other pages (global search, dashboard) open this list pre-filtered
+  const params = useSearchParams();
+  const urlQ = params.get("q") ?? "";
+  const urlKyc = params.get("kyc") ?? (urlQ ? "all" : "pending");
+  const [kyc, setKyc] = useState<string>(urlKyc);
+  const [q, setQ] = useState(urlQ);
+  const [seen, setSeen] = useState(`${urlQ}|${urlKyc}`);
+  if (seen !== `${urlQ}|${urlKyc}`) {
+    setSeen(`${urlQ}|${urlKyc}`);
+    setQ(urlQ);
+    setKyc(urlKyc);
+  }
   const debouncedQ = useDebounced(q.trim());
   const list = useCursorList<AnyRecord>("drivers", { kycStatus: kyc === "all" ? "" : kyc, q: debouncedQ }, { limit: 25 });
 
@@ -102,11 +112,7 @@ export function DriversView() {
             value={kyc}
             onChange={setKyc}
             options={[
-              { value: "submitted", label: "Awaiting review" },
-              ...KYC_STATUSES.filter((s) => s !== "submitted").map((s) => ({
-                value: s,
-                label: s[0].toUpperCase() + s.slice(1),
-              })),
+              ...KYC_STATUSES.map((s) => ({ value: s, label: KYC_LABELS[s] ?? s })),
               { value: "all", label: "All drivers" },
             ]}
           />

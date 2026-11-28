@@ -3,7 +3,8 @@
 import { AlertTriangle, Inbox, RefreshCw, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { ApiError } from "@/lib/api";
-import { Button, Card, cx, Skeleton } from "./primitives";
+import { Button, Card, cx } from "./primitives";
+import { LogoSpinner } from "./logo-spinner";
 
 export function PageHeader({
   title,
@@ -115,7 +116,9 @@ export function StatCard({
         )}
       </div>
       {loading ? (
-        <Skeleton className="mt-2 h-7 w-24" />
+        <div className="mt-2 flex h-7 items-center text-primary">
+          <LogoSpinner size={26} />
+        </div>
       ) : (
         <p className="tabular mt-1 text-2xl font-semibold tracking-tight text-fg">{value}</p>
       )}

@@ -7,8 +7,11 @@ import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Switch, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
+import { NumberInput } from "@/components/ui/number-input";
 import { Tabs } from "@/components/ui/details";
+import { partLabel, settingInfo, type SettingInfo } from "@/lib/setting-labels";
 import { Modal } from "@/components/ui/modal";
 
 type Values = Record<string, unknown>;
@@ -44,6 +47,60 @@ function JsonField({ value, onChange }: { value: unknown; onChange: (v: unknown)
   );
 }
 
+/** Grouped setting whose values are all numbers / on-off / empty: one simple field per part instead of JSON. */
+function isSimpleGroup(v: unknown): v is Record<string, number | boolean | null> {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    Object.keys(v).length > 0 &&
+    Object.values(v as AnyRecord).every((x) => x === null || typeof x === "number" || typeof x === "boolean")
+  );
+}
+
+function GroupField({
+  info,
+  value,
+  onChange,
+}: {
+  info: SettingInfo | undefined;
+  value: Record<string, number | boolean | null>;
+  onChange: (v: unknown) => void;
+}) {
+  const setPart = (key: string, v: number | boolean | null) => onChange({ ...value, [key]: v });
+  return (
+    <div className="space-y-2">
+      {Object.entries(value).map(([key, v]) => (
+        <div key={key} className="flex items-center justify-between gap-3">
+          <span className="text-sm">{partLabel(info, key)}</span>
+          {typeof v === "boolean" ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted">{v ? "On" : "Off"}</span>
+              <Switch checked={v} onChange={(on) => setPart(key, on)} label={partLabel(info, key)} />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <NumberInput
+                className="tabular w-28"
+                min={0}
+                step={info?.rupees ? "0.01" : "any"}
+                // Empty = no limit (null); rupee settings are stored in paisa
+                value={v === null ? null : info?.rupees ? v / 100 : v}
+                emptyValue={-1}
+                onValueChange={(n) =>
+                  setPart(key, n < 0 ? null : info?.rupees ? Math.round(n * 100) : n)
+                }
+                placeholder="No limit"
+              />
+              {info?.partUnit && <span className="w-20 text-xs text-muted">{info.partUnit}</span>}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SettingRow({
   k,
   value,
@@ -58,30 +115,37 @@ function SettingRow({
   onRemove: () => void;
 }) {
   const t = valueType(value);
+  const info = settingInfo(k);
   return (
     <div className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] md:items-start">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-sm font-medium">
-          {humanize(k)}
-          {dirty && <Badge tone="warning">Modified</Badge>}
+          {info?.label ?? humanize(k)}
+          {dirty && <Badge tone="warning">Changed</Badge>}
         </p>
-        <p className="truncate font-mono text-[11px] text-subtle">{k}</p>
+        {info?.help && <p className="mt-0.5 text-xs text-muted">{info.help}</p>}
+        <p className="mt-0.5 truncate font-mono text-[10px] text-subtle">{k}</p>
       </div>
       <div>
         {t === "boolean" ? (
           <div className="flex h-9 items-center gap-3">
-            <Switch checked={value as boolean} onChange={onChange} label={k} />
-            <span className="text-sm text-muted">{value ? "Enabled" : "Disabled"}</span>
+            <Switch checked={value as boolean} onChange={onChange} label={info?.label ?? k} />
+            <span className="text-sm text-muted">{value ? "On" : "Off"}</span>
           </div>
         ) : t === "number" ? (
-          <Input type="number" value={String(value)} onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} className="tabular" />
+          <div className="flex items-center gap-2">
+            <NumberInput value={value as number} onValueChange={onChange} className="tabular" />
+            {info?.unit && <span className="shrink-0 text-xs text-muted">{info.unit}</span>}
+          </div>
         ) : t === "string" ? (
           <Input value={value as string} onChange={(e) => onChange(e.target.value)} />
+        ) : isSimpleGroup(value) ? (
+          <GroupField info={info} value={value} onChange={onChange} />
         ) : (
           <JsonField value={value} onChange={onChange} />
         )}
       </div>
-      <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${k}`} title="Remove setting">
+      <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${info?.label ?? k}`} title="Remove this setting (the app goes back to its built-in default)">
         <Trash2 className="size-4" />
       </Button>
     </div>
@@ -133,14 +197,14 @@ export function SettingsView() {
   };
 
   const keys = Object.keys(values)
-    .filter((k) => k.toLowerCase().includes(filter.toLowerCase()))
+    .filter((k) => `${k} ${settingInfo(k)?.label ?? ""}`.toLowerCase().includes(filter.toLowerCase()))
     .sort();
 
   return (
     <>
       <PageHeader
         title="Platform settings"
-        description="Runtime configuration consumed by the apps and backend. Changes apply immediately after saving."
+        description="How the apps behave: driver search, timings, limits and features. Changes apply as soon as you save."
         actions={
           <>
             {dirtyKeys.length > 0 && (
@@ -184,7 +248,7 @@ export function SettingsView() {
               <>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-                  <Input placeholder="Filter keys" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
+                  <Input placeholder="Search settings" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
                 </div>
                 <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
                   Add setting
@@ -196,11 +260,7 @@ export function SettingsView() {
         {q.error ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading ? (
-          <div className="space-y-3 p-5">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12" />
-            ))}
-          </div>
+          <LogoLoader label="Loading settings…" />
         ) : mode === "json" ? (
           <div className="p-5">
             <Textarea

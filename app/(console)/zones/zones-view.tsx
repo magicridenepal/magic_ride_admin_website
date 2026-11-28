@@ -8,7 +8,8 @@ import { api, type AnyRecord } from "@/lib/api";
 import { dateOnly, pick, str } from "@/lib/format";
 import { findRows } from "@/lib/reports";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Field, Input, Skeleton, StatusBadge, Switch, Textarea } from "@/components/ui/primitives";
+import { Button, Card, CardHeader, Field, Input, StatusBadge, Switch, Textarea } from "@/components/ui/primitives";
+import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
 import { MapView, type MapPolygon } from "@/components/map-view";
@@ -188,11 +189,7 @@ export function ZonesView() {
           {q.error ? (
             <ErrorState error={q.error} onRetry={() => q.refetch()} />
           ) : q.isLoading ? (
-            <div className="space-y-2 p-4">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-12" />
-              ))}
-            </div>
+            <LogoLoader label="Loading zones…" />
           ) : zones.length === 0 ? (
             <EmptyState title="No zones yet" description="Create your first service area." />
           ) : (

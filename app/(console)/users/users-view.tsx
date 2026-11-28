@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, Search, ShieldCheck, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
@@ -19,7 +20,14 @@ const BLOCK_PRESETS = ["Fraudulent activity", "Abusive behaviour reported", "Rep
 
 export function UsersView() {
   const qc = useQueryClient();
-  const [q, setQ] = useState("");
+  // ?q= lets the global search open this list pre-filtered
+  const urlQ = useSearchParams().get("q") ?? "";
+  const [q, setQ] = useState(urlQ);
+  const [seenQ, setSeenQ] = useState(urlQ);
+  if (seenQ !== urlQ) {
+    setSeenQ(urlQ);
+    setQ(urlQ);
+  }
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const debouncedQ = useDebounced(q.trim());
