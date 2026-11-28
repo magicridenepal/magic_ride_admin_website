@@ -1,26 +1,150 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------ */
+/* Design tokens – light by default, dark via prefers-color-scheme.   */
+/* ------------------------------------------------------------------ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #e3e6eb;
+  --border-strong: #cfd4dc;
+  --fg: #111827;
+  --muted: #5b6474;
+  --subtle: #8a93a3;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --primary: #5b4bf5;
+  --primary-hover: #4a3be0;
+  --primary-soft: #eeecff;
+  --primary-fg: #ffffff;
+
+  --success: #12805c;
+  --success-soft: #e3f6ee;
+  --warning: #a35c00;
+  --warning-soft: #fff3dc;
+  --danger: #c8293a;
+  --danger-soft: #fde8ea;
+  --info: #1d63c9;
+  --info-soft: #e5effd;
+
+  --sidebar: #0f1220;
+  --sidebar-fg: #c5c9d6;
+  --sidebar-muted: #7d8396;
+  --sidebar-active: #1c2136;
+
+  --ring: color-mix(in srgb, var(--primary) 35%, transparent);
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0b0d14;
+    --surface: #121521;
+    --surface-2: #181c2b;
+    --border: #232839;
+    --border-strong: #303750;
+    --fg: #e8eaf0;
+    --muted: #9aa1b3;
+    --subtle: #6c7387;
+
+    --primary: #7b6dff;
+    --primary-hover: #8f83ff;
+    --primary-soft: #221f45;
+    --primary-fg: #ffffff;
+
+    --success: #3ccf91;
+    --success-soft: #0f2a20;
+    --warning: #f0b14a;
+    --warning-soft: #2c2210;
+    --danger: #ff6b78;
+    --danger-soft: #34151a;
+    --info: #6aa6ff;
+    --info-soft: #112240;
+
+    --sidebar: #080a11;
+    --sidebar-active: #161a2a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6);
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+}
+
+html {
+  color-scheme: light dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Thin scrollbars inside panels */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); }
+  70% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.pulse-danger {
+  animation: pulse-ring 1.6s infinite;
+}
+
+/* Leaflet tweaks */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--surface-2);
+  border-radius: inherit;
+}
+.mr-driver-pin {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
 }

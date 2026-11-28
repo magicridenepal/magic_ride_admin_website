@@ -1,0 +1,349 @@
+"use client";
+
+import "leaflet/dist/leaflet.css";
+import type * as L from "leaflet";
+import { useEffect, useRef, useState } from "react";
+import { cx } from "./ui/primitives";
+
+export interface MapMarker {
+  id: string;
+  lat: number;
+  lng: number;
+  color?: string;
+  /** HTML (escaped by caller) shown in a popup on click. */
+  popup?: string;
+  tooltip?: string;
+  pulse?: boolean;
+}
+
+export interface MapPolygon {
+  id: string;
+  /** Rings in GeoJSON order: [[lng, lat], ...] */
+  rings: number[][][];
+  color?: string;
+  label?: string;
+}
+
+const KATHMANDU: [number, number] = [27.7172, 85.324];
+
+export function escapeHtml(s: string | undefined | null): string {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+export interface MapViewProps {
+  markers?: MapMarker[];
+  polygons?: MapPolygon[];
+  line?: [number, number][];
+  className?: string;
+  /** Fit bounds to content. Only re-fits when `fitKey` changes (so polling doesn't reset the view). */
+  fit?: boolean;
+  fitKey?: string;
+  onMapClick?: (lat: number, lng: number) => void;
+}
+
+const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+// Advanced markers need a Map ID; Google's demo ID is fine for development.
+const GOOGLE_MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";
+const MAP_CLASS = "relative z-0 h-80 w-full overflow-hidden rounded-xl";
+
+/** Google Maps when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is set, otherwise free Leaflet/OSM tiles. */
+export function MapView(props: MapViewProps) {
+  return GOOGLE_MAPS_KEY ? <GoogleMapView {...props} /> : <LeafletMapView {...props} />;
+}
+
+/**
+ * Thin imperative wrapper around Leaflet. Leaflet touches `window`, so it's loaded lazily.
+ * Markers/polygons are diffed by replacing the layer group on every change, which is cheap at
+ * the scale of an admin console (hundreds of points).
+ */
+function LeafletMapView({
+  markers = [],
+  polygons = [],
+  line,
+  className,
+  fit = true,
+  fitKey,
+  onMapClick,
+}: MapViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const leafletRef = useRef<typeof L | null>(null);
+  const lastFit = useRef<string | undefined>(undefined);
+  const clickRef = useRef(onMapClick);
+  useEffect(() => {
+    clickRef.current = onMapClick;
+  }, [onMapClick]);
+
+  // Create the map once.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const leaflet = (await import("leaflet")).default;
+      if (cancelled || !containerRef.current || mapRef.current) return;
+      leafletRef.current = leaflet;
+      const map = leaflet.map(containerRef.current, { zoomControl: true, attributionControl: true }).setView(KATHMANDU, 12);
+      leaflet
+        .tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+        })
+        .addTo(map);
+      map.on("click", (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng));
+      layerRef.current = leaflet.layerGroup().addTo(map);
+      mapRef.current = map;
+      // Trigger a render pass of layers now that the map exists.
+      containerRef.current.dispatchEvent(new Event("mr-map-ready"));
+    })();
+    return () => {
+      cancelled = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+  }, []);
+
+  // Draw layers whenever data changes.
+  useEffect(() => {
+    const draw = () => {
+      const leaflet = leafletRef.current;
+      const map = mapRef.current;
+      const group = layerRef.current;
+      if (!leaflet || !map || !group) return;
+      group.clearLayers();
+      const bounds: [number, number][] = [];
+
+      for (const p of polygons) {
+        const latlngs = p.rings.map((ring) => ring.map(([lng, lat]) => [lat, lng] as [number, number]));
+        const poly = leaflet.polygon(latlngs, {
+          color: p.color ?? "#5b4bf5",
+          weight: 2,
+          fillOpacity: 0.12,
+        });
+        if (p.label) poly.bindTooltip(escapeHtml(p.label), { sticky: true });
+        poly.addTo(group);
+        latlngs.flat().forEach((ll) => bounds.push(ll));
+      }
+
+      if (line && line.length > 1) {
+        leaflet.polyline(line, { color: "#5b4bf5", weight: 4, opacity: 0.8, dashArray: "6 8" }).addTo(group);
+        line.forEach((ll) => bounds.push(ll));
+      }
+
+      for (const m of markers) {
+        const icon = leaflet.divIcon({
+          className: "",
+          html: `<div class="mr-driver-pin${m.pulse ? " pulse-danger" : ""}" style="background:${m.color ?? "#5b4bf5"}"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+        });
+        const mk = leaflet.marker([m.lat, m.lng], { icon });
+        if (m.popup) mk.bindPopup(m.popup);
+        if (m.tooltip) mk.bindTooltip(escapeHtml(m.tooltip));
+        mk.addTo(group);
+        bounds.push([m.lat, m.lng]);
+      }
+
+      const key = fitKey ?? JSON.stringify(bounds);
+      if (fit && bounds.length && lastFit.current !== key) {
+        lastFit.current = key;
+        if (bounds.length === 1) map.setView(bounds[0], 15);
+        else map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16 });
+      }
+    };
+    draw();
+    const el = containerRef.current;
+    el?.addEventListener("mr-map-ready", draw);
+    return () => el?.removeEventListener("mr-map-ready", draw);
+  }, [markers, polygons, line, fit, fitKey]);
+
+  return <div ref={containerRef} className={cx(MAP_CLASS, className)} />;
+}
+
+// ─── Google Maps ────────────────────────────────────────────────────────────
+
+let googleMapsPromise: Promise<void> | null = null;
+
+/** Load the Maps JavaScript API once per page. */
+function loadGoogleMaps(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  if (typeof window.google !== "undefined" && window.google.maps) return Promise.resolve();
+  if (!googleMapsPromise) {
+    googleMapsPromise = new Promise<void>((resolve, reject) => {
+      const cb = "__mrGoogleMapsReady";
+      (window as unknown as Record<string, () => void>)[cb] = () => resolve();
+      const script = document.createElement("script");
+      script.src =
+        `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY!)}` +
+        `&v=weekly&loading=async&callback=${cb}`;
+      script.async = true;
+      script.onerror = () => {
+        googleMapsPromise = null;
+        reject(new Error("Google Maps failed to load"));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return googleMapsPromise;
+}
+
+function GoogleMapView({
+  markers = [],
+  polygons = [],
+  line,
+  className,
+  fit = true,
+  fitKey,
+  onMapClick,
+}: MapViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const overlaysRef = useRef<{ remove: () => void }[]>([]);
+  const infoRef = useRef<google.maps.InfoWindow | null>(null);
+  const lastFit = useRef<string | undefined>(undefined);
+  const clickRef = useRef(onMapClick);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    clickRef.current = onMapClick;
+  }, [onMapClick]);
+
+  // Create the map once.
+  useEffect(() => {
+    let cancelled = false;
+    loadGoogleMaps()
+      .then(async () => {
+        await Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("marker")]);
+        if (cancelled || !containerRef.current || mapRef.current) return;
+        const map = new google.maps.Map(containerRef.current, {
+          center: { lat: KATHMANDU[0], lng: KATHMANDU[1] },
+          zoom: 12,
+          mapId: GOOGLE_MAP_ID,
+          clickableIcons: false,
+          streetViewControl: false,
+          mapTypeControl: false,
+          fullscreenControl: true,
+        });
+        map.addListener("click", (e: google.maps.MapMouseEvent) => {
+          if (e.latLng) clickRef.current?.(e.latLng.lat(), e.latLng.lng());
+        });
+        infoRef.current = new google.maps.InfoWindow();
+        mapRef.current = map;
+        setReady(true);
+      })
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+      overlaysRef.current.forEach((o) => o.remove());
+      overlaysRef.current = [];
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Draw overlays whenever data changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    overlaysRef.current.forEach((o) => o.remove());
+    overlaysRef.current = [];
+    const info = infoRef.current!;
+    const bounds = new google.maps.LatLngBounds();
+    let count = 0;
+    const extend = (lat: number, lng: number) => {
+      bounds.extend({ lat, lng });
+      count++;
+    };
+    const forwardClick = (e: google.maps.MapMouseEvent) => {
+      if (e.latLng) clickRef.current?.(e.latLng.lat(), e.latLng.lng());
+    };
+
+    for (const p of polygons) {
+      const paths = p.rings.map((ring) => ring.map(([lng, lat]) => ({ lat, lng })));
+      const color = p.color ?? "#5b4bf5";
+      const poly = new google.maps.Polygon({
+        map,
+        paths,
+        strokeColor: color,
+        strokeWeight: 2,
+        fillColor: color,
+        fillOpacity: 0.12,
+      });
+      // Clicks inside a zone still reach the map (zone drawing adds points there).
+      poly.addListener("click", forwardClick);
+      if (p.label) {
+        poly.addListener("mouseover", (e: google.maps.MapMouseEvent) => {
+          info.setContent(escapeHtml(p.label));
+          info.setPosition(e.latLng);
+          info.open({ map });
+        });
+        poly.addListener("mouseout", () => info.close());
+      }
+      overlaysRef.current.push({ remove: () => poly.setMap(null) });
+      paths.flat().forEach((ll) => extend(ll.lat, ll.lng));
+    }
+
+    if (line && line.length > 1) {
+      const path = line.map(([lat, lng]) => ({ lat, lng }));
+      const polyline = new google.maps.Polyline({
+        map,
+        path,
+        strokeOpacity: 0,
+        icons: [
+          {
+            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.8, strokeColor: "#5b4bf5", strokeWeight: 4, scale: 3 },
+            offset: "0",
+            repeat: "14px",
+          },
+        ],
+      });
+      overlaysRef.current.push({ remove: () => polyline.setMap(null) });
+      path.forEach((ll) => extend(ll.lat, ll.lng));
+    }
+
+    for (const m of markers) {
+      const pin = document.createElement("div");
+      pin.className = `mr-driver-pin${m.pulse ? " pulse-danger" : ""}`;
+      pin.style.background = m.color ?? "#5b4bf5";
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map,
+        position: { lat: m.lat, lng: m.lng },
+        content: pin,
+        title: m.tooltip ?? "",
+        gmpClickable: !!m.popup,
+      });
+      if (m.popup) {
+        marker.addListener("gmp-click", () => {
+          info.setContent(m.popup!);
+          info.open({ map, anchor: marker });
+        });
+      }
+      overlaysRef.current.push({ remove: () => (marker.map = null) });
+      extend(m.lat, m.lng);
+    }
+
+    const key = fitKey ?? JSON.stringify(bounds.toJSON());
+    if (fit && count && lastFit.current !== key) {
+      lastFit.current = key;
+      if (count === 1) {
+        map.setCenter(bounds.getCenter());
+        map.setZoom(15);
+      } else {
+        map.fitBounds(bounds, 32);
+        google.maps.event.addListenerOnce(map, "idle", () => {
+          if ((map.getZoom() ?? 0) > 16) map.setZoom(16);
+        });
+      }
+    }
+  }, [ready, markers, polygons, line, fit, fitKey]);
+
+  return (
+    <div className={cx(MAP_CLASS, className)}>
+      <div ref={containerRef} className="absolute inset-0" />
+      {failed && (
+        <div className="absolute inset-0 grid place-items-center bg-surface-2 p-4 text-center text-sm text-muted">
+          Google Maps couldn&apos;t load. Check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY and its website restrictions.
+        </div>
+      )}
+    </div>
+  );
+}
