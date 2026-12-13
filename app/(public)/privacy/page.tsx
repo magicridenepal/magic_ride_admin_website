@@ -9,9 +9,9 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="mt-8">
+    <section id={id} className="mt-8 scroll-mt-20">
       <h2 className="text-lg font-semibold">{title}</h2>
       <div className="mt-2 space-y-3 text-[15px] leading-relaxed text-fg/90">{children}</div>
     </section>
@@ -41,7 +41,11 @@ export default function PrivacyPolicyPage() {
             <b>Location:</b> your precise location to find your pickup point, show nearby drivers and track your trip.{" "}
             <b>Drivers:</b> while a driver is online, the app collects the driver&apos;s precise location{" "}
             <b>even when the app is closed or not in use</b>, so passengers can be matched with nearby drivers and trips can be
-            tracked. A permanent notification is shown while this happens, and it stops as soon as the driver goes offline.
+            tracked. A permanent notification is shown while this happens, and it stops as soon as the driver goes offline. See{" "}
+            <a href="#location" className="text-primary underline">
+              Location data
+            </a>{" "}
+            below for full details.
           </li>
           <li>
             <b>Trips:</b> pickup and drop-off places, route, distance, time, fare, payment method, ratings and notes you add for the
@@ -60,6 +64,53 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <b>Saved and recent places:</b> places you save (such as Home and Work) and destinations you search for.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Location data" id="location">
+        <p>
+          Location is the most important data Magic Ride uses, so we explain it separately. Magic Ride never accesses your
+          location without first showing an in-app notice that explains what is collected and why, and asking you to tap{" "}
+          <b>Agree &amp; continue</b>. Only then does Android ask for the permission. If you tap <b>No thanks</b>, press back or
+          leave the notice, no permission is requested and no location is collected.
+        </p>
+        <p>
+          <b>Passengers (foreground only).</b> Magic Ride collects your precise location to set your pickup point, show nearby
+          drivers and track your ride, <b>only while you are using the app</b>. Passengers are never asked for background location.
+          You can still book without location by choosing your pickup point on the map.
+        </p>
+        <p>
+          <b>Drivers (foreground and background, only while online).</b> When you tap <b>Go Online Now</b>, Magic Ride collects
+          your precise location to enable ride matching with nearby passengers and live trip tracking,{" "}
+          <b>even when the app is closed or not in use</b>, for as long as you stay online. Before this starts, the app shows a
+          &ldquo;Background location access&rdquo; notice and asks you to choose &ldquo;Allow all the time&rdquo;. While it runs,
+          Android shows a permanent &ldquo;You&apos;re online on Magic Ride&rdquo; notification. It stops as soon as you go
+          offline, log out or close the driver screens. If you do not allow background location, you can still drive while the
+          app is open on screen.
+        </p>
+        <ul className={list}>
+          <li>
+            <b>Who sees it:</b> during a trip, your passenger (or driver) sees your live location on the map. When a driver is online
+            without a trip, their position is used only to match them with nearby ride requests and estimate arrival times; it
+            is not shown to passengers.
+          </li>
+          <li>
+            <b>Service providers:</b> Google Maps Platform receives map and route requests to draw maps and calculate routes.
+          </li>
+          <li>
+            <b>How long we keep it:</b> while a driver is online without a trip, we keep only the latest position, and it is
+            removed within about a minute of going offline. Location points recorded during a trip are deleted automatically after
+            90 days. The trip record (pickup, drop-off, distance and fare) is kept as described in &ldquo;How long we keep
+            it&rdquo; below.
+          </li>
+          <li>
+            <b>Not used for:</b> advertising, profiling or selling. We do not track you when you are not using the app, unless you
+            are a driver who is online.
+          </li>
+          <li>
+            <b>How to stop it:</b> go offline in the app, or change Magic Ride&apos;s location permission at any time in{" "}
+            <b>Android Settings → Apps → Magic Ride → Permissions → Location</b>.
           </li>
         </ul>
       </Section>
