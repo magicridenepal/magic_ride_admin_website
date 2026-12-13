@@ -72,8 +72,8 @@ export default function PrivacyPolicyPage() {
         <p>
           Location is the most important data Magic Ride uses, so we explain it separately. Magic Ride never accesses your
           location without first showing an in-app notice that explains what is collected and why, and asking you to tap{" "}
-          <b>Accept</b> (drivers) or <b>Agree &amp; continue</b> (passengers). Only then does Android ask for the permission. If
-          you tap <b>Deny</b> or <b>No thanks</b>, press back or leave the notice, no permission is requested and no location is
+          <b>Accept</b> (drivers) or <b>Continue</b> (passengers). Only then does Android ask for the permission. If
+          you tap <b>Deny</b> or <b>Not now</b>, press back or leave the notice, no permission is requested and no location is
           collected. Magic Ride does not use Android&apos;s &ldquo;background location&rdquo; (&ldquo;Allow all the time&rdquo;)
           permission.
         </p>
@@ -83,11 +83,12 @@ export default function PrivacyPolicyPage() {
           You can still book without location by choosing your pickup point on the map.
         </p>
         <p>
-          <b>Drivers (foreground and background, only while online).</b> When you tap <b>Go Online Now</b>, Magic Ride collects
-          your precise location to enable ride matching with nearby passengers and live trip tracking,{" "}
-          <b>even when the app is closed or not in use</b>, for as long as you stay online. Before this starts, the app shows a
+          <b>Drivers (only while online).</b> When you tap <b>Go Online Now</b>, Magic Ride collects your precise location to
+          enable ride matching with nearby passengers, live trip tracking and accurate fares,{" "}
+          <b>even when the app is closed or not in use</b>, for as long as you stay online. Location is never collected when
+          you are offline. Before this starts, the app shows a
           &ldquo;Location access required&rdquo; notice, and nothing is collected unless you tap <b>Accept</b>. While you are
-          online, Android shows a permanent &ldquo;You&apos;re online on Magic Ride&rdquo; notification, so you always know
+          online, Android shows a permanent &ldquo;You are online – sharing your location&rdquo; notification, so you always know
           your location is being collected. It stops as soon as you go offline or log out. If you tap <b>Deny</b>, you stay
           offline.
         </p>
