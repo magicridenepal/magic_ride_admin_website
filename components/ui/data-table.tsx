@@ -41,12 +41,12 @@ export function DataTable<T>({
     <div className="scroll-thin overflow-x-auto">
       <table className="w-full min-w-[720px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-border bg-surface-2/60">
+          <tr className="border-b border-border bg-surface-2/50">
             {columns.map((c) => (
               <th
                 key={c.key}
                 className={cx(
-                  "whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-subtle",
+                  "whitespace-nowrap px-4 py-2 text-[13px] font-medium text-muted",
                   c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left",
                   c.className,
                 )}
@@ -71,7 +71,7 @@ export function DataTable<T>({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={cx(
                     "border-b border-border transition-colors last:border-0",
-                    onRowClick && "cursor-pointer hover:bg-surface-2/70",
+                    onRowClick && "cursor-pointer hover:bg-primary-soft/40",
                   )}
                 >
                   {columns.map((c) => (
@@ -90,7 +90,7 @@ export function DataTable<T>({
               ))}
         </tbody>
       </table>
-      {!loading && rows && rows.length === 0 && (empty ?? <EmptyState title="No results" description="Try adjusting your filters." />)}
+      {!loading && rows && rows.length === 0 && (empty ?? <EmptyState title="Nothing found" description="Try a different search, or clear the filters." />)}
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function CursorPager({
     <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted">
       <span>
         Page <span className="font-medium text-fg">{page}</span>
-        {count !== undefined && <> · {count} shown</>}
+        {count !== undefined && <> · showing {count}</>}
       </span>
       <div className="flex gap-2">
         <Button size="sm" onClick={onPrev} disabled={page <= 1 || loading} icon={<ChevronLeft className="size-3.5" />}>

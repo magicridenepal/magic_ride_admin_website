@@ -11,8 +11,7 @@ import { dateOnly } from "@/lib/format";
 import { userMap } from "@/lib/mappers";
 import { CursorPager, DataTable, type Column } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/feedback";
-import { Badge, Button, Card, Field, Input, Select, StatusBadge, Textarea } from "@/components/ui/primitives";
-import { IdChip } from "@/components/ui/details";
+import { Button, Card, Field, Input, Select, StatusBadge, Textarea } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/modal";
 import { PersonCell } from "@/components/entities";
 
@@ -51,27 +50,24 @@ export function UsersView() {
       setTarget(null);
       setReason("");
     },
-    onError: (e: Error) => toast.error("Action failed", { description: e.message }),
+    onError: (e: Error) => toast.error("That didn't work", { description: e.message }),
   });
 
   const columns: Column<AnyRecord>[] = [
     {
       key: "user",
-      header: "User",
+      header: "Name",
       cell: (u) => <PersonCell name={userMap.name(u)} sub={userMap.phone(u) ?? userMap.email(u)} avatar={userMap.avatar(u)} />,
     },
     { key: "email", header: "Email", cell: (u) => userMap.email(u) ?? <span className="text-subtle">—</span> },
     {
       key: "role",
-      header: "Role",
+      header: "Type",
       cell: (u) => (
-        <Badge tone={userMap.role(u) === "driver" ? "info" : "primary"} className="capitalize">
-          {userMap.role(u) ?? "—"}
-        </Badge>
+        <span className="text-[13px]">{userMap.role(u) === "driver" ? "Driver" : userMap.role(u) === "passenger" ? "Rider" : "—"}</span>
       ),
     },
     { key: "status", header: "Status", cell: (u) => <StatusBadge status={userMap.status(u) ?? (userMap.isBlocked(u) ? "blocked" : "active")} /> },
-    { key: "id", header: "ID", cell: (u) => <IdChip id={userMap.id(u)} /> },
     { key: "joined", header: "Joined", cell: (u) => <span className="text-xs text-muted">{dateOnly(userMap.createdAt(u))}</span> },
     {
       key: "actions",
@@ -95,16 +91,16 @@ export function UsersView() {
 
   return (
     <>
-      <PageHeader title="Users" description="Passengers and drivers registered on Magic Ride." />
+      <PageHeader title="User accounts" description="Everyone with a Magic Ride account, riders and drivers. Block someone to stop them from using the app." />
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-            <Input placeholder="Search name, phone or email…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+            <Input placeholder="Search by name, phone or email" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
           </div>
           <Select value={role} onChange={(e) => setRole(e.target.value)} className="w-40">
-            <option value="">All roles</option>
-            <option value="passenger">Passengers</option>
+            <option value="">Riders and drivers</option>
+            <option value="passenger">Riders</option>
             <option value="driver">Drivers</option>
           </Select>
           <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-40">
@@ -115,7 +111,7 @@ export function UsersView() {
           </Select>
           {(q || role || status) && (
             <Button variant="ghost" size="sm" icon={<X className="size-3.5" />} onClick={() => { setQ(""); setRole(""); setStatus(""); }}>
-              Clear
+              Clear filters
             </Button>
           )}
         </div>
@@ -137,8 +133,8 @@ export function UsersView() {
         title={target?.action === "block" ? "Block user" : "Unblock user"}
         description={
           target?.action === "block"
-            ? "Blocked users are signed out and can't book or accept rides."
-            : "The user will regain access to the app immediately."
+            ? "They will be signed out and can't book or accept rides."
+            : "They can use the app again straight away."
         }
         footer={
           <>
@@ -171,7 +167,7 @@ export function UsersView() {
                     </button>
                   ))}
                 </div>
-                <Field label="Reason" hint="Required. Stored in the audit log.">
+                <Field label="Why are you blocking them?" hint="Super admins can see this in the activity log.">
                   <Textarea maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </Field>
               </>

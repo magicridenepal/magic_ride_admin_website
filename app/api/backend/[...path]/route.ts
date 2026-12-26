@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { API_BASE_URL, API_PREFIX, TOKEN_COOKIE } from "@/lib/server-config";
+import { API_BASE_URL, API_PREFIX, TOKEN_COOKIE, TOKEN_COOKIE_OPTIONS } from "@/lib/server-config";
 
 /**
  * Same-origin proxy to the Magic Ride admin API.
@@ -61,7 +61,7 @@ async function forward(request: NextRequest, ctx: Ctx) {
   }
   const response = new NextResponse(upstream.body, { status: upstream.status, headers: outHeaders });
   if (upstream.status === 401) {
-    response.cookies.set(TOKEN_COOKIE, "", { path: "/", maxAge: 0, httpOnly: true });
+    response.cookies.set(TOKEN_COOKIE, "", { ...TOKEN_COOKIE_OPTIONS, maxAge: 0 });
   }
   return response;
 }

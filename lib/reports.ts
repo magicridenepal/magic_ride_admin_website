@@ -1,5 +1,5 @@
 import type { AnyRecord } from "./api";
-import { humanize, isMoneyKey, num, str } from "./format";
+import { num, str } from "./format";
 import type { ChartPoint } from "@/components/ui/bar-chart";
 
 /** Finds the first array of row objects inside an unknown report payload. */
@@ -16,45 +16,70 @@ export function findRows(data: unknown): AnyRecord[] {
   return [];
 }
 
-/** Scalar totals at the top level of a report payload (or inside `totals`/`summary`). */
-export function findTotals(data: unknown): [string, number][] {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return [];
-  const d = data as AnyRecord;
-  const source = (d.totals ?? d.summary ?? d) as AnyRecord;
-  return Object.entries(source).filter(([, v]) => typeof v === "number") as [string, number][];
+/** The API sends money as {amount, currency} in paisa; some fields are plain paisa numbers. */
+export function paisa(obj: unknown, key: string): number | undefined {
+  return num(obj, `${key}.amount`, key);
 }
 
-const DATE_KEYS = ["date", "day", "period", "bucket", "label"];
-
-/** Builds chart points from rows: picks the date column and the main money columns. */
-export function toRevenuePoints(rows: AnyRecord[]): {
-  points: ChartPoint[];
-  primaryKey?: string;
-  secondaryKey?: string;
-} {
-  if (!rows.length) return { points: [] };
-  const sample = rows[0];
-  const numericKeys = Object.keys(sample).filter((k) => typeof sample[k] === "number");
-  const moneyKeys = numericKeys.filter(isMoneyKey);
-  const primaryKey =
-    moneyKeys.find((k) => /gross|revenue|fare|total|gmv/i.test(k)) ?? moneyKeys[0] ?? numericKeys[0];
-  const secondaryKey = moneyKeys.find((k) => /commission|net|platform/i.test(k) && k !== primaryKey);
-
-  const points = rows.map((r) => {
-    const rawLabel = str(r, ...DATE_KEYS) ?? "";
-    const d = new Date(rawLabel);
-    const label = Number.isNaN(d.getTime())
-      ? rawLabel
-      : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    return {
-      label,
-      value: (primaryKey && num(r, primaryKey)) || 0,
-      secondary: secondaryKey ? num(r, secondaryKey) ?? 0 : undefined,
-    };
-  });
-  return { points, primaryKey, secondaryKey };
+export interface MoneyRow {
+  key: string;
+  rides: number;
+  gross: number;
+  share: number;
 }
 
-export function labelFor(key: string | undefined) {
-  return key ? humanize(key) : "Value";
+export interface RevenueReport {
+  rides: number;
+  gross: number;
+  share: number;
+  owed: number;
+  byDay: MoneyRow[];
+  byVehicle: MoneyRow[];
+}
+
+function moneyRows(rows: unknown, keyField: string): MoneyRow[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as AnyRecord[]).map((r) => ({
+    key: str(r, keyField) ?? "",
+    rides: num(r, "rides") ?? 0,
+    gross: paisa(r, "gross") ?? 0,
+    share: paisa(r, "commission") ?? 0,
+  }));
+}
+
+/** GET reports/revenue */
+export function readRevenue(data: unknown): RevenueReport {
+  const d = (data ?? {}) as AnyRecord;
+  return {
+    rides: num(d, "rides") ?? 0,
+    gross: paisa(d, "gross") ?? 0,
+    share: paisa(d, "commission") ?? 0,
+    owed: paisa(d, "commissionOutstanding") ?? 0,
+    byDay: moneyRows(d.byDay, "day"),
+    byVehicle: moneyRows(d.byVehicleType, "vehicleType"),
+  };
+}
+
+export function dayLabel(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+/**
+ * One chart point per calendar day. The API leaves out days without rides, which would
+ * squash quiet weeks together, so the gaps are filled with zero.
+ */
+export function moneyPerDay(rows: MoneyRow[], from: string, to: string): ChartPoint[] {
+  if (!rows.length || !from || !to) return [];
+  const byDay = new Map(rows.map((r) => [r.key.slice(0, 10), r]));
+  const points: ChartPoint[] = [];
+  const day = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (day <= end && points.length < 400) {
+    const iso = day.toISOString().slice(0, 10);
+    const row = byDay.get(iso);
+    points.push({ label: dayLabel(iso), value: row?.gross ?? 0, secondary: row?.share ?? 0 });
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return points;
 }

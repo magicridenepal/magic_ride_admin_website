@@ -1,7 +1,7 @@
 "use client";
 
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Menu, RefreshCw, ShieldCheck, WifiOff, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, LogOut, Menu, RefreshCw, ShieldCheck, WifiOff, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -35,9 +35,9 @@ function useSosAlerts(count: number | undefined) {
     if (prev.current !== undefined && count > prev.current) {
       const added = count - prev.current;
       toast.error(added === 1 ? "New SOS alert" : `${added} new SOS alerts`, {
-        description: "A rider or driver needs help right now.",
+        description: "A rider or driver has asked for help. Please check now.",
         duration: 15_000,
-        action: { label: "View", onClick: () => router.push("/sos") },
+        action: { label: "Open", onClick: () => router.push("/sos") },
       });
     }
     prev.current = count;
@@ -64,8 +64,8 @@ function SyncStatus() {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   if (!online) {
     return (
-      <span className="flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger">
-        <WifiOff className="size-3.5" /> Offline
+      <span className="flex items-center gap-1.5 rounded-md bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger">
+        <WifiOff className="size-3.5" /> No internet
       </span>
     );
   }
@@ -73,13 +73,13 @@ function SyncStatus() {
     <button
       onClick={() => qc.invalidateQueries()}
       disabled={fetching > 0}
-      title="Refresh all data on this page"
-      className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-default"
+      title="Load the latest data on this page"
+      className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-default"
     >
       {fetching > 0 ? (
         <>
-          <LogoSpinner size={20} className="text-primary" label="Syncing" />
-          <span className="hidden sm:inline">Syncing…</span>
+          <LogoSpinner size={20} className="text-primary" label="Updating" />
+          <span className="hidden sm:inline">Updating…</span>
         </>
       ) : (
         <>
@@ -91,38 +91,19 @@ function SyncStatus() {
   );
 }
 
-/** "Section / Page" for the header, from the nav config. */
-function PageTitle() {
+/** Way back to the list from a detail page. List pages already show their own title. */
+function Breadcrumb() {
   const pathname = usePathname() ?? "";
   const all = NAV.flatMap((g) => g.items.map((i) => ({ ...i, section: g.section })));
   const hit = all.filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
-  if (!hit) {
-    if (pathname !== "/account") return null;
-    return (
-      <p className="hidden items-center gap-1.5 truncate text-sm md:flex">
-        <span className="text-subtle">Account</span>
-        <span className="text-border-strong">/</span>
-        <span className="font-medium text-fg">Account &amp; security</span>
-      </p>
-    );
-  }
-  const detail = pathname !== hit.href;
+  if (!hit || pathname === hit.href) return null;
   return (
-    <p className="hidden min-w-0 items-center gap-1.5 truncate text-sm md:flex">
-      <span className="text-subtle">{hit.section}</span>
-      <span className="text-border-strong">/</span>
-      {detail ? (
-        <>
-          <Link href={hit.href} className="text-muted hover:text-fg">
-            {hit.label}
-          </Link>
-          <span className="text-border-strong">/</span>
-          <span className="font-medium text-fg">Details</span>
-        </>
-      ) : (
-        <span className="font-medium text-fg">{hit.label}</span>
-      )}
-    </p>
+    <Link
+      href={hit.href}
+      className="mr-1 hidden shrink-0 items-center gap-1.5 text-sm font-medium text-muted hover:text-fg md:flex"
+    >
+      <ArrowLeft className="size-4" /> All {hit.label.toLowerCase()}
+    </Link>
   );
 }
 
@@ -158,15 +139,13 @@ function NavList({
 }) {
   return (
     <>
-      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
+      <nav className="scroll-thin flex-1 overflow-y-auto px-2.5 pb-4">
         {NAV.map((group) => {
           const items = group.items.filter((i) => !i.roles || !role || i.roles.includes(role));
           if (!items.length) return null;
           return (
-            <div key={group.section} className="mt-5 first:mt-2">
-              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-muted">
-                {group.section}
-              </p>
+            <div key={group.section} className="mt-5">
+              <p className="mb-1 px-2.5 text-xs font-medium text-sidebar-muted">{group.section}</p>
               <ul className="space-y-0.5">
                 {items.map((item) => {
                   const active = pathname !== null && isActive(pathname, item.href);
@@ -177,19 +156,21 @@ function NavList({
                         href={item.href}
                         onClick={onNavigate}
                         className={cx(
-                          "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
-                          active ? "bg-sidebar-active text-white" : "hover:bg-sidebar-active/60 hover:text-white",
+                          "group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm transition-colors",
+                          active
+                            ? "bg-sidebar-active font-medium text-fg before:absolute before:inset-y-1.5 before:-left-2.5 before:w-[3px] before:rounded-r before:bg-primary"
+                            : "hover:bg-sidebar-active/60 hover:text-fg",
                         )}
                       >
                         <Icon
                           className={cx(
                             "size-4",
-                            active ? "text-[#a59bff]" : "text-sidebar-muted group-hover:text-sidebar-fg",
+                            active ? "text-primary" : "text-sidebar-muted group-hover:text-sidebar-fg",
                           )}
                         />
                         <span className="flex-1">{item.label}</span>
                         {item.href === "/sos" && !!sosCount && (
-                          <span className="pulse-danger rounded-full bg-[#e5394b] px-1.5 py-px text-[10px] font-semibold text-white">
+                          <span className="rounded bg-danger px-1.5 text-xs font-semibold leading-5 text-white" title="Open SOS alerts">
                             {sosCount >= 100 ? "99+" : sosCount}
                           </span>
                         )}
@@ -217,35 +198,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: sosCount } = useOpenSosCount();
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-fg">
-      <div className="flex h-16 items-center gap-2.5 px-5">
-        <BrandLogo size={34} />
+    <div className="flex h-full flex-col border-r border-border bg-sidebar text-sidebar-fg">
+      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+        <BrandLogo size={30} />
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-white">Magic Ride</p>
-          <p className="text-[11px] text-sidebar-muted">Admin console</p>
+          <p className="text-sm font-semibold text-fg">Magic Ride</p>
+          <p className="text-xs text-sidebar-muted">Staff panel</p>
         </div>
       </div>
 
       <Suspense fallback={<NavList pathname={null} role={me?.role} sosCount={sosCount} onNavigate={onNavigate} />}>
         <ActiveNavList role={me?.role} sosCount={sosCount} onNavigate={onNavigate} />
       </Suspense>
-
-      <div className="border-t border-white/5 p-3">
-        <Link
-          href="/account"
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-sidebar-active/60"
-        >
-          <Avatar name={me?.fullName ?? me?.email} size={30} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-[13px] font-medium text-white">{me?.fullName ?? me?.email ?? "…"}</p>
-            <p className="truncate text-[11px] text-sidebar-muted">
-              {me?.role ? ROLE_LABELS[me.role] ?? me.role : "Staff"}
-            </p>
-          </div>
-          {me?.totpEnabled && <ShieldCheck className="size-4 text-[#3ccf91]" aria-label="2FA enabled" />}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -267,24 +231,26 @@ function UserMenu() {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-surface-2"
+        className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2"
+        aria-label="Account menu"
       >
         <Avatar name={me?.fullName ?? me?.email} size={28} />
         <span className="hidden text-sm font-medium sm:inline">{me?.fullName ?? me?.email ?? ""}</span>
         <ChevronDown className="size-3.5 text-muted" />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-xl border border-border bg-surface shadow-pop">
+        <div className="absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-lg border border-border bg-surface shadow-pop">
           <div className="border-b border-border px-4 py-3">
             <p className="truncate text-sm font-medium">{me?.fullName ?? "Signed in"}</p>
             <p className="truncate text-xs text-muted">{me?.email}</p>
+            {me?.role && <p className="mt-1 text-xs text-muted">{ROLE_LABELS[me.role] ?? me.role}</p>}
           </div>
           <Link
             href="/account"
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-surface-2"
           >
-            <ShieldCheck className="size-4 text-muted" /> Account & security
+            <ShieldCheck className="size-4 text-muted" /> My account and sign-in
           </Link>
           <button
             onClick={() => logout()}
@@ -311,11 +277,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72 shadow-pop">
             <button
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 z-10 rounded-md p-1 text-sidebar-fg hover:bg-sidebar-active"
+              className="absolute right-3 top-3.5 z-10 rounded-md p-1 text-sidebar-fg hover:bg-sidebar-active"
               aria-label="Close menu"
             >
               <X className="size-5" />
@@ -326,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
           <button
             className="rounded-md p-1.5 text-muted hover:bg-surface-2 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -334,12 +300,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" />
           </button>
-          <div className="min-w-0 lg:w-56">
-            <Suspense fallback={null}>
-              <PageTitle />
-            </Suspense>
-          </div>
-          <div className="flex min-w-0 flex-1 justify-center">
+          <Suspense fallback={null}>
+            <Breadcrumb />
+          </Suspense>
+          <div className="flex min-w-0 flex-1">
             <CommandSearch />
           </div>
           <div className="flex items-center gap-1">
@@ -348,7 +312,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <TopProgress />
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

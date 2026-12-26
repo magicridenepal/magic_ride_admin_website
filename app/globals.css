@@ -3,68 +3,81 @@
 /* ------------------------------------------------------------------ */
 /* Design tokens – light by default, dark via prefers-color-scheme.   */
 /* ------------------------------------------------------------------ */
+/* Design tokens. Warm neutral greys (paper-like, easy on the eyes for long shifts) and the
+   Magic Ride brand blue from the mobile app. Light by default, dark via prefers-color-scheme. */
 :root {
-  --bg: #f6f7f9;
+  --bg: #f6f5f2;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --border: #e3e6eb;
-  --border-strong: #cfd4dc;
-  --fg: #111827;
-  --muted: #5b6474;
-  --subtle: #8a93a3;
+  --surface-2: #f2f1ed;
+  --border: #e4e2dc;
+  --border-strong: #cdcac2;
+  --fg: #1c1b18;
+  --muted: #5c5952;
+  --subtle: #8a867d;
 
-  --primary: #5b4bf5;
-  --primary-hover: #4a3be0;
-  --primary-soft: #eeecff;
+  --primary: #2563eb;
+  --primary-hover: #1d4fd7;
+  --primary-soft: #e8efff;
   --primary-fg: #ffffff;
 
-  --success: #12805c;
-  --success-soft: #e3f6ee;
-  --warning: #a35c00;
-  --warning-soft: #fff3dc;
-  --danger: #c8293a;
-  --danger-soft: #fde8ea;
-  --info: #1d63c9;
-  --info-soft: #e5effd;
+  --success: #17784f;
+  --success-soft: #e3f3ea;
+  --warning: #9a5b00;
+  --warning-soft: #fcf0d9;
+  --danger: #c42b2b;
+  --danger-soft: #fbe7e5;
+  --info: #2563eb;
+  --info-soft: #e8efff;
 
-  --sidebar: #0f1220;
-  --sidebar-fg: #c5c9d6;
-  --sidebar-muted: #7d8396;
-  --sidebar-active: #1c2136;
+  --chart: #9db9f5;
+  --chart-part: #2456c7;
+  --map-line: #2456c7;
+  --map-free: #17784f;
+  --map-busy: #2456c7;
 
-  --ring: color-mix(in srgb, var(--primary) 35%, transparent);
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-  --shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+  --sidebar: #fbfaf8;
+  --sidebar-fg: #3d3b36;
+  --sidebar-muted: #8a867d;
+  --sidebar-active: #efede8;
+
+  --ring: color-mix(in srgb, var(--primary) 30%, transparent);
+  --shadow: 0 1px 0 rgb(28 27 24 / 0.03);
+  --shadow-lg: 0 10px 30px -10px rgb(28 27 24 / 0.25), 0 2px 6px rgb(28 27 24 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0d14;
-    --surface: #121521;
-    --surface-2: #181c2b;
-    --border: #232839;
-    --border-strong: #303750;
-    --fg: #e8eaf0;
-    --muted: #9aa1b3;
-    --subtle: #6c7387;
+    --bg: #161513;
+    --surface: #1e1d1a;
+    --surface-2: #262521;
+    --border: #33312c;
+    --border-strong: #47443d;
+    --fg: #ecebe7;
+    --muted: #a7a399;
+    --subtle: #7d796f;
 
-    --primary: #7b6dff;
-    --primary-hover: #8f83ff;
-    --primary-soft: #221f45;
+    --primary: #5b8cff;
+    --primary-hover: #7aa2ff;
+    --primary-soft: #1d2a48;
     --primary-fg: #ffffff;
 
-    --success: #3ccf91;
-    --success-soft: #0f2a20;
-    --warning: #f0b14a;
-    --warning-soft: #2c2210;
-    --danger: #ff6b78;
-    --danger-soft: #34151a;
-    --info: #6aa6ff;
-    --info-soft: #112240;
+    --success: #4fc48b;
+    --success-soft: #16291f;
+    --warning: #e5a948;
+    --warning-soft: #2e2413;
+    --danger: #f17267;
+    --danger-soft: #351a18;
+    --chart: #3c5a9c;
+    --chart-part: #8fb0ff;
 
-    --sidebar: #080a11;
-    --sidebar-active: #161a2a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --info: #5b8cff;
+    --info-soft: #1d2a48;
+
+    --sidebar: #1a1917;
+    --sidebar-fg: #d6d4ce;
+    --sidebar-muted: #8a867d;
+    --sidebar-active: #2a2925;
+    --shadow: none;
     --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6);
   }
 }
@@ -88,14 +101,16 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-chart: var(--chart);
+  --color-chart-part: var(--chart-part);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-sidebar: var(--sidebar);
   --color-sidebar-fg: var(--sidebar-fg);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-active: var(--sidebar-active);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   --shadow-card: var(--shadow);
   --shadow-pop: var(--shadow-lg);
 }
@@ -108,7 +123,8 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 *:focus-visible {
@@ -126,13 +142,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); }
-  70% { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
+/* Open SOS: a slow, calm blink of the dot (no glow), so it is noticed without being frantic */
+@keyframes sos-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 .pulse-danger {
-  animation: pulse-ring 1.6s infinite;
+  animation: sos-blink 2s ease-in-out infinite;
 }
 
 /* Logo spinner (components/ui/logo-spinner.tsx) */
@@ -159,7 +175,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .logo-spin { animation-duration: 2.4s; }
-  .logo-breathe, .top-progress { animation: none; }
+  .logo-breathe, .top-progress, .pulse-danger { animation: none; }
 }
 
 /* Leaflet tweaks */

@@ -26,37 +26,37 @@ export interface NavItem {
 
 export const NAV: { section: string; items: NavItem[] }[] = [
   {
-    section: "Overview",
+    section: "Today",
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/live", label: "Live map", icon: MapPinned },
       { href: "/sos", label: "SOS alerts", icon: Siren },
     ],
   },
   {
-    section: "Operations",
+    section: "Daily work",
     items: [
       { href: "/rides", label: "Rides", icon: Activity },
-      { href: "/drivers", label: "Drivers & KYC", icon: Car },
-      { href: "/users", label: "Users", icon: Users },
-    ],
-  },
-  {
-    section: "Business",
-    items: [
-      { href: "/reports", label: "Reports", icon: BarChart3, roles: ["super_admin", "finance", "operations"] },
-      { href: "/pricing", label: "Pricing", icon: Tags, roles: ["super_admin", "finance", "operations"] },
-      { href: "/zones", label: "Service zones", icon: Map, roles: ["super_admin", "operations"] },
+      { href: "/drivers", label: "Drivers", icon: Car },
+      { href: "/users", label: "User accounts", icon: Users },
       { href: "/places", label: "Missing places", icon: MapPinPlus, roles: ["super_admin", "operations", "support"] },
     ],
   },
   {
-    section: "System",
+    section: "Money and areas",
     items: [
-      { href: "/settings", label: "Settings", icon: Settings, roles: ["super_admin"] },
-      { href: "/usage", label: "API usage", icon: Plug, roles: ["super_admin", "finance"] },
-      { href: "/audit-logs", label: "Audit logs", icon: FileClock, roles: ["super_admin"] },
-      { href: "/staff", label: "Staff", icon: UserCog, roles: ["super_admin"] },
+      { href: "/reports", label: "Reports", icon: BarChart3, roles: ["super_admin", "finance", "operations"] },
+      { href: "/pricing", label: "Prices", icon: Tags, roles: ["super_admin", "finance", "operations"] },
+      { href: "/zones", label: "Areas", icon: Map, roles: ["super_admin", "operations"] },
+    ],
+  },
+  {
+    section: "Admin",
+    items: [
+      { href: "/staff", label: "Staff accounts", icon: UserCog, roles: ["super_admin"] },
+      { href: "/settings", label: "App settings", icon: Settings, roles: ["super_admin"] },
+      { href: "/usage", label: "Service costs", icon: Plug, roles: ["super_admin"] },
+      { href: "/audit-logs", label: "Activity log", icon: FileClock, roles: ["super_admin"] },
     ],
   },
 ];

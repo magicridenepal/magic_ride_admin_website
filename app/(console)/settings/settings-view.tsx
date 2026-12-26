@@ -124,7 +124,6 @@ function SettingRow({
           {dirty && <Badge tone="warning">Changed</Badge>}
         </p>
         {info?.help && <p className="mt-0.5 text-xs text-muted">{info.help}</p>}
-        <p className="mt-0.5 truncate font-mono text-[10px] text-subtle">{k}</p>
       </div>
       <div>
         {t === "boolean" ? (
@@ -134,20 +133,21 @@ function SettingRow({
           </div>
         ) : t === "number" ? (
           <div className="flex items-center gap-2">
-            <NumberInput value={value as number} onValueChange={onChange} className="tabular" />
+            <NumberInput value={value as number} onValueChange={onChange} className="tabular w-32" />
             {info?.unit && <span className="shrink-0 text-xs text-muted">{info.unit}</span>}
           </div>
         ) : t === "string" ? (
-          <Input value={value as string} onChange={(e) => onChange(e.target.value)} />
+          <Input value={value as string} onChange={(e) => onChange(e.target.value)} className="w-32" />
         ) : isSimpleGroup(value) ? (
           <GroupField info={info} value={value} onChange={onChange} />
         ) : (
           <JsonField value={value} onChange={onChange} />
         )}
       </div>
-      <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${info?.label ?? k}`} title="Remove this setting (the app goes back to its built-in default)">
+      {/* The apps rely on the settings we know; only extra ones can be removed here. */}
+      {!info && <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${humanize(k)}`} title="Remove this setting (the app goes back to its built-in default)">
         <Trash2 className="size-4" />
-      </Button>
+      </Button>}
     </div>
   );
 }
@@ -182,7 +182,7 @@ export function SettingsView() {
   const save = useMutation({
     mutationFn: () => api.put("settings", { values }),
     onSuccess: () => {
-      toast.success("Settings saved", { description: `${dirtyKeys.length} change(s) applied` });
+      toast.success("Saved", { description: `${dirtyKeys.length} change(s) applied` });
       setDraft(null);
       qc.invalidateQueries({ queryKey: ["settings"] });
     },
@@ -203,13 +203,13 @@ export function SettingsView() {
   return (
     <>
       <PageHeader
-        title="Platform settings"
-        description="How the apps behave: driver search, timings, limits and features. Changes apply as soon as you save."
+        title="App settings"
+        description="How the rider and driver apps behave: how far to look for drivers, time limits and features. Changes reach the apps as soon as you save."
         actions={
           <>
             {dirtyKeys.length > 0 && (
               <Button icon={<RotateCcw className="size-4" />} onClick={() => setDraft(null)}>
-                Discard
+                Undo my changes
               </Button>
             )}
             <Button
@@ -238,8 +238,8 @@ export function SettingsView() {
                 setMode(m);
               }}
               options={[
-                { value: "form", label: "Editor" },
-                { value: "json", label: <span className="flex items-center gap-1"><Braces className="size-3.5" /> JSON</span> },
+                { value: "form", label: "Simple view" },
+                { value: "json", label: <span className="flex items-center gap-1"><Braces className="size-3.5" /> Code view (advanced)</span> },
               ]}
             />
           }
@@ -248,7 +248,7 @@ export function SettingsView() {
               <>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-                  <Input placeholder="Search settings" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
+                  <Input placeholder="Find a setting" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
                 </div>
                 <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
                   Add setting
@@ -260,7 +260,7 @@ export function SettingsView() {
         {q.error ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading ? (
-          <LogoLoader label="Loading settings…" />
+          <LogoLoader label="Loading…" />
         ) : mode === "json" ? (
           <div className="p-5">
             <Textarea
@@ -303,7 +303,7 @@ export function SettingsView() {
         open={adding}
         onClose={() => setAdding(false)}
         size="sm"
-        title="Add setting"
+        title="Add a new setting"
         footer={
           <>
             <Button onClick={() => setAdding(false)}>Cancel</Button>
@@ -323,7 +323,7 @@ export function SettingsView() {
         }
       >
         <div className="space-y-4">
-          <Field label="Key" hint="Letters, digits, underscores and dots." error={newKey in values ? "Key already exists" : undefined}>
+          <Field label="Setting name" hint="Only use the exact name the tech team gave you. Letters, numbers, _ and . only." error={newKey in values ? "Key already exists" : undefined}>
             <Input value={newKey} onChange={(e) => setNewKey(e.target.value.trim())} placeholder="e.g. driverSearchRadiusKm" className="font-mono" />
           </Field>
           <Field label="Type">
@@ -331,7 +331,7 @@ export function SettingsView() {
               <option value="string">Text</option>
               <option value="number">Number</option>
               <option value="boolean">On / off</option>
-              <option value="json">JSON</option>
+              <option value="json">Code (advanced)</option>
             </Select>
           </Field>
         </div>

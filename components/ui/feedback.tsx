@@ -18,10 +18,10 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1.5 text-xs font-medium text-muted">{eyebrow}</div>}
-        <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
+        {eyebrow && <div className="mb-1 text-[13px] text-muted">{eyebrow}</div>}
+        <h1 className="text-[22px] font-semibold leading-tight text-fg">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -41,10 +41,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-surface-2 text-subtle">
-        {icon ?? <Inbox className="size-5" />}
-      </div>
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="mb-2.5 text-subtle">{icon ?? <Inbox className="size-6" strokeWidth={1.5} />}</div>
       <p className="text-sm font-medium text-fg">{title}</p>
       {description && <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -57,24 +55,21 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const forbidden = apiErr?.status === 403;
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div
-        className={cx(
-          "mb-3 flex size-11 items-center justify-center rounded-full",
-          forbidden ? "bg-warning-soft text-warning" : "bg-danger-soft text-danger",
-        )}
-      >
-        {forbidden ? <ShieldAlert className="size-5" /> : <AlertTriangle className="size-5" />}
+      <div className={cx("mb-2.5", forbidden ? "text-warning" : "text-danger")}>
+        {forbidden ? <ShieldAlert className="size-6" strokeWidth={1.5} /> : <AlertTriangle className="size-6" strokeWidth={1.5} />}
       </div>
       <p className="text-sm font-medium text-fg">
-        {forbidden ? "You don't have access to this" : "Something went wrong"}
+        {forbidden ? "You can't open this" : "This couldn't be loaded"}
       </p>
       <p className="mt-1 max-w-md text-sm text-muted">
         {forbidden
-          ? "Your staff role doesn't include this permission. Ask a super admin if you need it."
-          : (error as Error)?.message ?? "Unexpected error"}
+          ? "Your staff role doesn't include this. Ask a super admin if you need it."
+          : (error as Error)?.message ?? "Please try again in a moment."}
       </p>
       {apiErr?.requestId && (
-        <p className="mt-2 font-mono text-[11px] text-subtle">Request ID: {apiErr.requestId}</p>
+        <p className="mt-2 text-xs text-subtle">
+          If it keeps happening, send this code to the tech team: <span className="font-mono">{apiErr.requestId}</span>
+        </p>
       )}
       {onRetry && !forbidden && (
         <Button className="mt-4" size="sm" onClick={onRetry} icon={<RefreshCw className="size-3.5" />}>
@@ -92,6 +87,7 @@ export function StatCard({
   hint,
   tone = "primary",
   loading,
+  alert,
 }: {
   label: string;
   value: ReactNode;
@@ -99,30 +95,30 @@ export function StatCard({
   hint?: ReactNode;
   tone?: "primary" | "success" | "warning" | "danger" | "info";
   loading?: boolean;
+  /** Show the number in red (something needs attention). */
+  alert?: boolean;
 }) {
-  const toneBg = {
-    primary: "bg-primary-soft text-primary",
-    success: "bg-success-soft text-success",
-    warning: "bg-warning-soft text-warning",
-    danger: "bg-danger-soft text-danger",
-    info: "bg-info-soft text-info",
+  const toneText = {
+    primary: "text-subtle",
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
+    info: "text-info",
   }[tone];
   return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium text-muted">{label}</p>
-        {icon && (
-          <span className={cx("flex size-8 items-center justify-center rounded-lg", toneBg)}>{icon}</span>
-        )}
-      </div>
+    <Card className="px-4 py-3.5">
+      <p className="flex items-center gap-1.5 text-[13px] text-muted">
+        {icon && <span className={cx("shrink-0", toneText)}>{icon}</span>}
+        {label}
+      </p>
       {loading ? (
-        <div className="mt-2 flex h-7 items-center text-primary">
-          <LogoSpinner size={26} />
+        <div className="mt-1.5 flex h-8 items-center text-primary">
+          <LogoSpinner size={24} />
         </div>
       ) : (
-        <p className="tabular mt-1 text-2xl font-semibold tracking-tight text-fg">{value}</p>
+        <p className={cx("tabular mt-1 text-[26px] font-semibold leading-8", alert ? "text-danger" : "text-fg")}>{value}</p>
       )}
-      {hint && <p className="mt-1 text-xs text-subtle">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </Card>
   );
 }

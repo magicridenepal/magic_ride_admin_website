@@ -16,8 +16,8 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
-import { dateOnly, dateTime, humanize, str } from "@/lib/format";
-import { docMap, driverMap } from "@/lib/mappers";
+import { dateOnly, integer, num, pick, relativeTime, str } from "@/lib/format";
+import { docLabel, docMap, driverMap, KYC_LABELS, rideMap } from "@/lib/mappers";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import {
   Avatar,
@@ -30,10 +30,11 @@ import {
   Input,
   StatusBadge,
   Switch,
+  toneFor,
 } from "@/components/ui/primitives";
-import { AutoFields, IdChip, KeyValue, RawJson } from "@/components/ui/details";
+import { IdChip, KeyValue, RawJson } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
-import { VehicleTag } from "@/components/entities";
+import { RidePrice, RouteCell, VehicleIcon } from "@/components/entities";
 import { DetailSkeleton } from "@/components/ui/page-skeleton";
 import { LogoSpinner } from "@/components/ui/logo-spinner";
 
@@ -81,7 +82,7 @@ function DocumentCard({
   const isPdf = url?.toLowerCase().includes(".pdf");
 
   return (
-    <div className={cx("overflow-hidden rounded-xl border bg-surface", selected ? "border-danger" : "border-border")}>
+    <div className={cx("overflow-hidden rounded-lg border bg-surface", selected ? "border-danger" : "border-border")}>
       <button
         type="button"
         onClick={() => url && setPreview(true)}
@@ -91,27 +92,25 @@ function DocumentCard({
           <LogoSpinner size={40} className="text-primary" label="Loading document" />
         ) : url && !isPdf ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={docMap.type(doc) ?? "document"} className="h-full w-full object-cover" />
+          <img src={url} alt={docLabel(docMap.type(doc))} className="h-full w-full object-cover" />
         ) : url ? (
           <FileText className="size-10 text-subtle" />
         ) : (
           <div className="text-center text-xs text-subtle">
             <FileImage className="mx-auto mb-1 size-6" />
-            {media.error ? "Preview unavailable" : "No file"}
+            {media.error ? "The picture could not be loaded" : "No file"}
           </div>
         )}
       </button>
       <div className="space-y-2 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-medium">{humanize(docMap.type(doc) ?? "Document")}</p>
-          <StatusBadge status={docMap.status(doc)} />
-        </div>
+        <p className="text-sm font-medium leading-snug">{docLabel(docMap.type(doc))}</p>
+        <StatusBadge status={docMap.status(doc)} />
         {docMap.expiresOn(doc) && <p className="text-xs text-muted">Expires {dateOnly(docMap.expiresOn(doc))}</p>}
         {docMap.reason(doc) && <p className="text-xs text-danger">{docMap.reason(doc)}</p>}
         <div className="flex items-center justify-between gap-2">
           {url ? (
             <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-              Open original <ExternalLink className="size-3" />
+              Open full size <ExternalLink className="size-3" />
             </a>
           ) : (
             <span />
@@ -119,13 +118,13 @@ function DocumentCard({
           {rejectMode && docMap.id(doc) && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-danger">
               <input type="checkbox" checked={selected} onChange={onToggleReject} className="accent-[var(--danger)]" />
-              Flag
+              Has a problem
             </label>
           )}
         </div>
         {rejectMode && selected && (
           <Input
-            placeholder="What's wrong with this document?"
+            placeholder="What is wrong? For example: photo is blurry"
             value={rejectReason}
             maxLength={300}
             onChange={(e) => onReasonChange(e.target.value)}
@@ -134,7 +133,7 @@ function DocumentCard({
         )}
       </div>
 
-      <Modal open={preview} onClose={() => setPreview(false)} title={humanize(docMap.type(doc) ?? "Document")} size="lg">
+      <Modal open={preview} onClose={() => setPreview(false)} title={docLabel(docMap.type(doc))} size="lg">
         {url &&
           (isPdf ? (
             <iframe src={url} className="h-[70vh] w-full rounded-lg" title="Document" />
@@ -179,7 +178,7 @@ export function DriverDetailView() {
       setApproveOpen(false);
       refresh();
     },
-    onError: (e: Error) => toast.error("Approval failed", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't approve the driver", { description: e.message }),
   });
 
   const allReasons = [...reasons, ...(customReason.trim() ? [customReason.trim()] : [])];
@@ -189,8 +188,10 @@ export function DriverDetailView() {
   const reject = useMutation({
     mutationFn: () => api.post(`drivers/${id}/kyc/reject`, { reasons: allReasons, documents: flaggedDocs, suspend }),
     onSuccess: () => {
-      toast.success(suspend ? "KYC rejected and driver suspended" : "KYC rejected", {
-        description: "The driver will be notified to resubmit.",
+      toast.success(suspend ? "Driver rejected and banned" : "Documents rejected", {
+        description: suspend
+          ? "The driver can no longer use the driver app."
+          : "The driver sees your reasons in the app and can send new documents.",
       });
       setRejectOpen(false);
       setRejectMode(false);
@@ -200,7 +201,7 @@ export function DriverDetailView() {
       setSuspend(false);
       refresh();
     },
-    onError: (e: Error) => toast.error("Rejection failed", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't reject the driver", { description: e.message }),
   });
 
   if (q.error)
@@ -215,15 +216,18 @@ export function DriverDetailView() {
   const docs = driverMap.documents(d);
   const vehicles = driverMap.vehicles(d);
   const kyc = driverMap.kycStatus(d);
-  const prevReasons = driverMap.rejectionReasons(d);
+  const lastReason = str(d, "kycRejectReason");
+  const prevReasons = driverMap.rejectionReasons(d) ?? (lastReason && kyc !== "approved" ? [lastReason] : undefined);
+  const recentRides = pick<AnyRecord[]>(d, "recentRides") ?? [];
+  const acceptance = num(d, "acceptanceRate");
   // Vehicles/documents added after approval stay pending until approved again.
   const pendingItems = [...docs, ...vehicles].filter((x) => String(x.status ?? "").toLowerCase() === "pending").length;
   const approvedWithPending = kyc === "approved" && pendingItems > 0;
 
   return (
     <>
-      <Link href="/drivers" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Back to drivers
+      <Link href="/drivers" className="mb-3 inline-flex md:hidden items-center gap-1.5 text-sm text-muted hover:text-fg">
+        <ArrowLeft className="size-4" /> All drivers
       </Link>
 
       <Card className="mb-6 p-5">
@@ -232,11 +236,13 @@ export function DriverDetailView() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-semibold tracking-tight">{driverMap.name(d) ?? "Unnamed driver"}</h1>
-              <StatusBadge status={kyc} />
+              <Badge tone={toneFor(kyc)} dot>{kyc ? KYC_LABELS[kyc] ?? kyc : "Not sent yet"}</Badge>
               {driverMap.online(d) && <Badge tone="success" dot>Online</Badge>}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-              {driverMap.phone(d) && <span>{driverMap.phone(d)}</span>}
+              {driverMap.phone(d) && (
+                <a href={`tel:${driverMap.phone(d)}`} className="tabular text-primary hover:underline">{driverMap.phone(d)}</a>
+              )}
               {driverMap.email(d) && <span>{driverMap.email(d)}</span>}
               {driverMap.city(d) && <span>{driverMap.city(d)}</span>}
               <IdChip id={driverMap.id(d)} />
@@ -247,13 +253,13 @@ export function DriverDetailView() {
               <>
                 <Button onClick={() => { setRejectMode(false); setDocReasons({}); }}>Cancel</Button>
                 <Button variant="danger" icon={<XCircle className="size-4" />} onClick={() => setRejectOpen(true)}>
-                  Continue rejection{flaggedDocs.length ? ` (${flaggedDocs.length})` : ""}
+                  Next: write reasons{flaggedDocs.length ? ` (${flaggedDocs.length})` : ""}
                 </Button>
               </>
             ) : (
               <>
                 <Button variant="secondary" icon={<XCircle className="size-4 text-danger" />} onClick={() => setRejectMode(true)}>
-                  Reject KYC
+                  Reject documents
                 </Button>
                 <Button
                   variant="success"
@@ -262,8 +268,8 @@ export function DriverDetailView() {
                   disabled={kyc === "approved" && !approvedWithPending}
                 >
                   {approvedWithPending
-                    ? `Approve ${pendingItems} pending item${pendingItems > 1 ? "s" : ""}`
-                    : kyc === "approved" ? "Approved" : "Approve KYC"}
+                    ? `Approve ${pendingItems} new document${pendingItems > 1 ? "s" : ""}`
+                    : kyc === "approved" ? "Already approved" : "Approve driver"}
                 </Button>
               </>
             )}
@@ -271,13 +277,13 @@ export function DriverDetailView() {
         </div>
         {rejectMode && (
           <p className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
-            Flag specific documents below to tell the driver exactly what to re-upload, then continue.
+            Tick “Has a problem” on each bad document below, so the driver knows what to send again. Then press Next.
           </p>
         )}
         {prevReasons && prevReasons.length > 0 && !rejectMode && (
           <div className="mt-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm">
             <p className="mb-1 flex items-center gap-1.5 font-medium text-danger">
-              <ShieldX className="size-4" /> Previous rejection reasons
+              <ShieldX className="size-4" /> Reasons given last time
             </p>
             <ul className="list-disc pl-5 text-danger/90">
               {prevReasons.map((r) => (
@@ -288,10 +294,10 @@ export function DriverDetailView() {
         )}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-6">
           <Card>
-            <CardHeader title="KYC documents" description={`${docs.length} uploaded`} />
+            <CardHeader title="Documents" description={`${docs.length} uploaded`} />
             <div className="p-5">
               {docs.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -318,7 +324,7 @@ export function DriverDetailView() {
                   })}
                 </div>
               ) : (
-                <EmptyState title="No documents uploaded" icon={<FileImage className="size-5" />} />
+                <EmptyState title="No documents sent yet" icon={<FileImage className="size-5" />} />
               )}
             </div>
           </Card>
@@ -330,8 +336,8 @@ export function DriverDetailView() {
                 {vehicles.map((v, i) => (
                   <li key={String(v.id ?? i)} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 items-center justify-center rounded-lg bg-surface-2">
-                        <VehicleTag type={String(v.vehicleType ?? "")} />
+                      <span className="flex size-10 items-center justify-center rounded-lg bg-surface-2 text-muted">
+                        <VehicleIcon type={String(v.vehicleType ?? "")} className="size-5" />
                       </span>
                       <div>
                         <p className="text-sm font-medium">
@@ -348,21 +354,43 @@ export function DriverDetailView() {
                 ))}
               </ul>
             ) : (
-              <EmptyState title="No vehicles registered" />
+              <EmptyState title="No vehicle added yet" />
             )}
           </Card>
+          {recentRides.length > 0 && (
+            <Card className="overflow-hidden">
+              <CardHeader title="Latest rides" />
+              <ul className="divide-y divide-border">
+                {recentRides.map((r) => (
+                  <li key={rideMap.id(r)}>
+                    <Link
+                      href={`/rides/${rideMap.id(r)}`}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-3 hover:bg-surface-2/60 sm:grid-cols-[6rem_minmax(0,1fr)_10rem]"
+                    >
+                      <span className="hidden text-[13px] text-muted sm:block">{relativeTime(rideMap.createdAt(r))}</span>
+                      <RouteCell from={rideMap.pickup(r)} to={rideMap.destination(r)} compact />
+                      <span className="flex flex-col items-end gap-1 text-sm">
+                        <RidePrice ride={r} />
+                        <StatusBadge status={rideMap.status(r)} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <RawJson data={d} />
         </div>
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Profile" />
+            <CardHeader title="About this driver" />
             <div className="p-5">
               <KeyValue
                 columns={1}
                 items={[
-                  ["License number", <span key="l" className="font-mono">{driverMap.license(d) ?? "—"}</span>],
-                  ["License expiry", dateOnly(driverMap.licenseExpiry(d))],
+                  ["Licence number", <span key="l" className="font-mono">{driverMap.license(d) ?? "—"}</span>],
+                  ["Licence valid until", dateOnly(driverMap.licenseExpiry(d))],
                   [
                     "Rating",
                     driverMap.rating(d) !== undefined ? (
@@ -373,20 +401,11 @@ export function DriverDetailView() {
                       "—"
                     ),
                   ],
-                  ["Total trips", driverMap.trips(d)?.toLocaleString() ?? "—"],
-                  ["Joined", dateTime(driverMap.createdAt(d))],
-                  ["KYC submitted", dateTime(driverMap.submittedAt(d))],
+                  ["Completed trips", integer(driverMap.trips(d))],
+                  ["Ride requests accepted", acceptance === undefined ? "—" : `${Math.round(acceptance * 100)}%`],
+                  ["Signed up", dateOnly(driverMap.createdAt(d))],
+                  ["Documents checked", str(d, "kycReviewedAt") ? dateOnly(str(d, "kycReviewedAt")) : "Not yet"],
                 ]}
-              />
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title="Other fields" />
-            <div className="p-5">
-              <AutoFields
-                data={d}
-                columns={1}
-                exclude={["id", "fullName", "phone", "email", "city", "licenseNumber", "licenseExpiry", "kycStatus", "createdAt", "rating"]}
               />
             </div>
           </Card>
@@ -397,7 +416,7 @@ export function DriverDetailView() {
         open={approveOpen}
         onClose={() => setApproveOpen(false)}
         title="Approve this driver?"
-        description="All documents will be marked verified and the driver can start accepting rides immediately."
+        description="All their documents will be marked as checked. The driver can go online and take rides straight away."
         size="sm"
         footer={
           <>
@@ -412,7 +431,7 @@ export function DriverDetailView() {
           <Avatar name={driverMap.name(d)} size={40} />
           <div>
             <p className="font-medium">{driverMap.name(d)}</p>
-            <p className="text-sm text-muted">{docs.length} documents · {vehicles.length} vehicle(s)</p>
+            <p className="text-sm text-muted">{docs.length} {docs.length === 1 ? "document" : "documents"}, {vehicles.length} {vehicles.length === 1 ? "vehicle" : "vehicles"}</p>
           </div>
         </div>
       </Modal>
@@ -420,20 +439,20 @@ export function DriverDetailView() {
       <Modal
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
-        title="Reject KYC"
-        description="The driver sees these reasons in the app and can resubmit."
+        title="Reject documents"
+        description="The driver sees these reasons in the app, fixes the problem and sends the documents again."
         footer={
           <>
             <Button onClick={() => setRejectOpen(false)}>Back</Button>
             <Button variant="danger" disabled={!rejectValid} loading={reject.isPending} onClick={() => reject.mutate()}>
-              {suspend ? "Reject & suspend" : "Reject KYC"}
+              {suspend ? "Reject and ban" : "Reject documents"}
             </Button>
           </>
         }
       >
         <div className="space-y-5">
           <div>
-            <p className="mb-2 text-xs font-medium text-muted">Reasons (1–10)</p>
+            <p className="mb-2 text-xs font-medium text-muted">Reasons (choose at least one)</p>
             <div className="space-y-2">
               {COMMON_REASONS.map((r) => (
                 <label key={r} className="flex cursor-pointer items-start gap-2.5 text-sm">
@@ -448,23 +467,23 @@ export function DriverDetailView() {
               ))}
             </div>
           </div>
-          <Field label="Other reason">
-            <Input value={customReason} onChange={(e) => setCustomReason(e.target.value)} placeholder="Optional custom reason" />
+          <Field label="Another reason">
+            <Input value={customReason} onChange={(e) => setCustomReason(e.target.value)} placeholder="Optional. Write it in your own words" />
           </Field>
           {flaggedDocs.length > 0 && (
             <div className="rounded-lg bg-surface-2 p-3 text-xs">
-              <p className="mb-1 font-medium">{flaggedDocs.length} document(s) flagged</p>
+              <p className="mb-1 font-medium">{flaggedDocs.length} {flaggedDocs.length === 1 ? "document has" : "documents have"} a problem</p>
               {flaggedDocs.some((x) => !x.reason) && (
-                <p className="text-danger">Add a reason to every flagged document before rejecting.</p>
+                <p className="text-danger">Write a reason for every document you marked as having a problem.</p>
               )}
             </div>
           )}
           <div className="flex items-center justify-between rounded-lg border border-border p-3">
             <div>
-              <p className="text-sm font-medium">Suspend driver</p>
-              <p className="text-xs text-muted">Use for fraud or serious violations. Blocks resubmission.</p>
+              <p className="text-sm font-medium">Ban this driver</p>
+              <p className="text-xs text-muted">Only for fraud or serious rule-breaking. The driver can&apos;t send documents again.</p>
             </div>
-            <Switch checked={suspend} onChange={setSuspend} label="Suspend driver" />
+            <Switch checked={suspend} onChange={setSuspend} label="Ban this driver" />
           </div>
         </div>
       </Modal>

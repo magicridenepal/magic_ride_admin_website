@@ -16,10 +16,10 @@ import { PersonCell } from "@/components/entities";
 import type { AnyRecord } from "@/lib/api";
 
 const ROLE_INFO: Record<string, { tone: Tone; desc: string }> = {
-  super_admin: { tone: "danger", desc: "Full access including staff, settings and audit logs." },
-  operations: { tone: "primary", desc: "Rides, drivers, KYC, SOS, zones and pricing." },
-  support: { tone: "info", desc: "Users, rides and SOS handling." },
-  finance: { tone: "success", desc: "Reports, revenue, fare adjustments and pricing." },
+  super_admin: { tone: "neutral", desc: "Can do everything, including staff accounts and app settings." },
+  operations: { tone: "neutral", desc: "Runs the day: rides, drivers, documents, SOS, areas and prices." },
+  support: { tone: "neutral", desc: "Helps riders and drivers: accounts, rides and SOS." },
+  finance: { tone: "neutral", desc: "Handles money: reports, ride price changes and prices." },
 };
 
 function generatePassword() {
@@ -40,19 +40,19 @@ function CreateStaffModal({ onClose }: { onClose: () => void }) {
   const create = useMutation({
     mutationFn: () => api.post("staff", { ...form, fullName: form.fullName.trim(), email: form.email.trim() }),
     onSuccess: () => {
-      toast.success("Staff account created", { description: `Share the password with ${form.email} securely.` });
+      toast.success("Account created", { description: `Share the password with ${form.email} securely.` });
       qc.invalidateQueries({ queryKey: ["staff"] });
       onClose();
     },
-    onError: (e: Error) => toast.error("Couldn't create staff", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't create the account", { description: e.message }),
   });
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Invite staff member"
-      description="They'll sign in with this email and password, and should enable 2FA on first login."
+      title="Add a staff member"
+      description="Give them this email and password. After their first sign-in they should turn on 2-step sign-in under My account."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -66,17 +66,17 @@ function CreateStaffModal({ onClose }: { onClose: () => void }) {
         <Field label="Full name">
           <Input value={form.fullName} maxLength={120} onChange={(e) => set("fullName", e.target.value)} />
         </Field>
-        <Field label="Work email" error={form.email && !emailOk ? "Enter a valid email" : undefined}>
+        <Field label="Email" error={form.email && !emailOk ? "Enter a valid email" : undefined}>
           <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
         </Field>
-        <Field label="Role" hint={ROLE_INFO[form.role]?.desc}>
+        <Field label="What can they do?" hint={ROLE_INFO[form.role]?.desc}>
           <Select value={form.role} onChange={(e) => set("role", e.target.value)}>
             {Object.entries(ROLE_LABELS).map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Temporary password" hint="At least 10 characters." error={form.password && form.password.length < 10 ? "Too short" : undefined}>
+        <Field label="First password" hint="At least 10 characters. Send it to them privately." error={form.password && form.password.length < 10 ? "Too short" : undefined}>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input
@@ -86,7 +86,7 @@ function CreateStaffModal({ onClose }: { onClose: () => void }) {
                 onChange={(e) => set("password", e.target.value)}
                 className="pr-9 font-mono"
               />
-              <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-subtle hover:text-fg" aria-label="Toggle password visibility">
+              <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-subtle hover:text-fg" aria-label="Show or hide password">
                 {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
@@ -98,7 +98,7 @@ function CreateStaffModal({ onClose }: { onClose: () => void }) {
                 setShow(true);
               }}
             >
-              Generate
+              Make one for me
             </Button>
           </div>
         </Field>
@@ -112,7 +112,7 @@ export function StaffView() {
   const q = useQuery({ queryKey: ["staff"], queryFn: async () => findRows((await api.get("staff")).data) });
 
   const columns: Column<AnyRecord>[] = [
-    { key: "name", header: "Member", cell: (s) => <PersonCell name={str(s, "fullName", "name")} sub={str(s, "email")} /> },
+    { key: "name", header: "Name", cell: (s) => <PersonCell name={str(s, "fullName", "name")} sub={str(s, "email")} /> },
     {
       key: "role",
       header: "Role",
@@ -123,7 +123,7 @@ export function StaffView() {
     },
     {
       key: "2fa",
-      header: "2FA",
+      header: "2-step sign-in",
       cell: (s) =>
         s.totpEnabled === true ? (
           <span className="inline-flex items-center gap-1 text-xs text-success"><ShieldCheck className="size-3.5" /> On</span>
@@ -134,32 +134,21 @@ export function StaffView() {
         ),
     },
     { key: "status", header: "Status", cell: (s) => <StatusBadge status={str(s, "status") ?? (s.isActive === false ? "disabled" : "active")} /> },
-    { key: "last", header: "Last login", cell: (s) => <span className="text-xs text-muted">{relativeTime(str(s, "lastLoginAt", "lastSeenAt"))}</span> },
+    { key: "last", header: "Last signed in", cell: (s) => <span className="text-xs text-muted">{relativeTime(str(s, "lastLoginAt", "lastSeenAt"))}</span> },
     { key: "created", header: "Added", cell: (s) => <span className="text-xs text-muted">{dateOnly(str(s, "createdAt"))}</span> },
   ];
 
   return (
     <>
       <PageHeader
-        title="Staff"
-        description="People with access to this console and their roles."
+        title="Staff accounts"
+        description="People who can sign in to this panel, and what each of them is allowed to do."
         actions={
           <Button variant="primary" icon={<UserPlus className="size-4" />} onClick={() => setCreating(true)}>
-            Add staff
+            Add staff member
           </Button>
         }
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Object.entries(ROLE_INFO).map(([role, info]) => (
-          <Card key={role} className="p-4">
-            <div className="flex items-center justify-between">
-              <Badge tone={info.tone}>{ROLE_LABELS[role]}</Badge>
-              <span className="tabular text-lg font-semibold">{q.data?.filter((s) => str(s, "role") === role).length ?? "–"}</span>
-            </div>
-            <p className="mt-2 text-xs text-muted">{info.desc}</p>
-          </Card>
-        ))}
-      </div>
       <Card>
         <DataTable
           columns={columns}
@@ -171,6 +160,15 @@ export function StaffView() {
           skeletonRows={4}
         />
       </Card>
+      <h2 className="mb-2 mt-8 text-[15px] font-semibold">What each role can do</h2>
+      <dl className="max-w-2xl text-sm">
+        {Object.entries(ROLE_INFO).map(([role, info]) => (
+          <div key={role} className="grid gap-x-4 border-t border-border py-2.5 sm:grid-cols-[9rem_1fr]">
+            <dt className="font-medium">{ROLE_LABELS[role]}</dt>
+            <dd className="text-muted">{info.desc}</dd>
+          </div>
+        ))}
+      </dl>
       {creating && <CreateStaffModal onClose={() => setCreating(false)} />}
     </>
   );
