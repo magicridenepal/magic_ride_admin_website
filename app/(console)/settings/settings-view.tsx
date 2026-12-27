@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, RotateCcw, Save, Search } from "lucide-react";
+import { RotateCcw, Save, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
@@ -10,7 +10,6 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
 import { Badge, Button, Card, CardHeader, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { NumberInput } from "@/components/ui/number-input";
-import { Tabs } from "@/components/ui/details";
 import { partLabel, settingInfo, toServerNames, type SettingInfo } from "@/lib/setting-labels";
 
 type Values = Record<string, unknown>;
@@ -234,9 +233,6 @@ export function SettingsView() {
   });
 
   const [draft, setDraft] = useState<Values | null>(null);
-  const [mode, setMode] = useState<"form" | "json">("form");
-  const [rawText, setRawText] = useState("");
-  const [rawError, setRawError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
   const values = useMemo(() => draft ?? q.data ?? {}, [draft, q.data]);
@@ -278,7 +274,7 @@ export function SettingsView() {
             <Button
               variant="primary"
               icon={<Save className="size-4" />}
-              disabled={!dirtyKeys.length || (mode === "json" && Boolean(rawError))}
+              disabled={!dirtyKeys.length}
               loading={save.isPending}
               onClick={() => save.mutate()}
             >
@@ -290,62 +286,18 @@ export function SettingsView() {
 
       <Card>
         <CardHeader
-          title={
-            <Tabs
-              value={mode}
-              onChange={(m) => {
-                if (m === "json") {
-                  setRawText(JSON.stringify(values, null, 2));
-                  setRawError(null);
-                }
-                setMode(m);
-              }}
-              options={[
-                { value: "form", label: "Simple view" },
-                { value: "json", label: <span className="flex items-center gap-1"><Braces className="size-3.5" /> Code view (advanced)</span> },
-              ]}
-            />
-          }
+          title="All settings"
           actions={
-            mode === "form" && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-                <Input placeholder="Find a setting" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
-              </div>
-            )
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
+              <Input placeholder="Find a setting" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
+            </div>
           }
         />
         {q.error ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading ? (
           <LogoLoader label="Loading…" />
-        ) : mode === "json" ? (
-          <div className="p-5">
-            <Textarea
-              rows={22}
-              className="font-mono text-xs"
-              value={rawText}
-              onChange={(e) => {
-                setRawText(e.target.value);
-                try {
-                  const parsed = JSON.parse(e.target.value);
-                  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-                  // The server only knows a fixed list of settings
-                  const wrong =
-                    Object.keys(original).find((k) => !(k in parsed)) ?? Object.keys(parsed).find((k) => !(k in original));
-                  if (wrong) {
-                    setRawError(`Settings can't be added, renamed or removed here, only changed. Check "${wrong}".`);
-                    return;
-                  }
-                  setDraft(parsed);
-                  setRawError(null);
-                } catch {
-                  setRawError("Must be a valid JSON object.");
-                }
-              }}
-            />
-            {rawError && <p className="mt-2 text-xs text-danger">{rawError}</p>}
-          </div>
         ) : keys.length === 0 ? (
           <EmptyState title={filter ? "No matching settings" : "No settings defined"} />
         ) : (
