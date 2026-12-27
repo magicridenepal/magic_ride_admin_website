@@ -41,7 +41,7 @@ export function UsageView() {
     <>
       <PageHeader
         title="Service costs"
-        description="What we spend on outside services like Google Maps and SMS. Limits can be changed in App settings, under Monthly spending limits."
+        description="What we spend on outside services like Google Maps and SMS."
       />
       <Card className="overflow-hidden">
         {q.error ? (

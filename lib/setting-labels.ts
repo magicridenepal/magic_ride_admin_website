@@ -53,14 +53,6 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
     help: "If a driver's app stops sending its location for this long, riders stop seeing that driver.",
     unit: "seconds",
   },
-  min_app_version: {
-    label: "Oldest app version allowed",
-    help: "People using an older app version are asked to update. Example: 1.2.0. Use 0.0.0 to allow every version.",
-  },
-  currency: {
-    label: "Currency",
-    help: "Currency code used for all prices. Keep NPR.",
-  },
   max_per_km_paisa: {
     label: "Highest price per km",
     help: "Government limit per km for each vehicle. Prices above this can't be saved on the Prices page. Leave empty for no limit.",
@@ -72,24 +64,16 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
     label: "Price bargaining",
     help: "Let riders change the price themselves before they book. The driver sees the rider's price and decides whether to accept.",
   },
-  feature_flags: {
-    label: "Features",
-    help: "Turn app features on or off for everyone.",
-    parts: { wallet: "Wallet (riders keep money in the app)", gateway: "Online payment (eSewa / Khalti)" },
-  },
-  monthly_budget_usd: {
-    label: "Monthly spending limits",
-    help: "Highest amount to spend each month on each outside service. Shown in US dollars.",
-    parts: {
-      google_places: "Google place search",
-      google_routes: "Google routes and travel times",
-      google_geocode: "Google address lookup",
-      sms: "SMS (login codes)",
-      cloudinary: "Photo storage (Cloudinary)",
-    },
-    partUnit: "USD",
-  },
 };
+
+/**
+ * Settings the server has but staff don't need, so the Settings page leaves them out. Their values are not changed.
+ * - currency: nothing reads it, prices are always NPR
+ * - min_app_version: no minimum app version is in use
+ * - feature_flags: wallet and online payment aren't finished, so switching them on would only break booking
+ * - monthly_budget_usd: only a guide line on the Service costs page, it never stops any spending
+ */
+export const HIDDEN_SETTINGS = new Set(["currency", "min_app_version", "feature_flags", "monthly_budget_usd"]);
 
 export const toSnake = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
