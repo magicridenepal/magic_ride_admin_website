@@ -181,6 +181,18 @@ export function DriverDetailView() {
     onError: (e: Error) => toast.error("Couldn't approve the driver", { description: e.message }),
   });
 
+  const comfort = useMutation({
+    mutationFn: ({ vehicleId, on }: { vehicleId: string; on: boolean }) =>
+      api.put(`vehicles/${vehicleId}/comfort`, { comfort: on }),
+    onSuccess: (_, { on }) => {
+      toast.success(on ? "This car now gets Comfort rides" : "This car no longer gets Comfort rides", {
+        description: on ? "It still gets Economy rides too." : "It still gets Economy rides.",
+      });
+      refresh();
+    },
+    onError: (e: Error) => toast.error("Couldn't change this car", { description: e.message }),
+  });
+
   const allReasons = [...reasons, ...(customReason.trim() ? [customReason.trim()] : [])];
   const flaggedDocs = Object.entries(docReasons).map(([docId, reason]) => ({ id: docId, reason: reason.trim() }));
   const rejectValid = allReasons.length >= 1 && allReasons.length <= 10 && flaggedDocs.every((d) => d.reason.length > 0);
@@ -349,7 +361,20 @@ export function DriverDetailView() {
                         </p>
                       </div>
                     </div>
-                    <StatusBadge status={str(v, "status")} />
+                    <div className="flex items-center gap-4">
+                      {v.vehicleType === "car" && typeof v.isComfort === "boolean" && (
+                        <label className="flex items-center gap-2 text-[13px]" title="Comfort cars also keep getting Economy rides">
+                          Gets Comfort rides
+                          <Switch
+                            checked={v.isComfort}
+                            disabled={comfort.isPending}
+                            onChange={(on) => comfort.mutate({ vehicleId: String(v.id), on })}
+                            label="Gets Comfort rides"
+                          />
+                        </label>
+                      )}
+                      <StatusBadge status={str(v, "status")} />
+                    </div>
                   </li>
                 ))}
               </ul>

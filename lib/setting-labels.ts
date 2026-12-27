@@ -65,8 +65,12 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
     label: "Highest price per km",
     help: "Government limit per km for each vehicle. Prices above this can't be saved on the Prices page. Leave empty for no limit.",
     rupees: true,
-    parts: { bike: "Bike", car: "Car" },
+    parts: { bike: "Bike", car: "Car (Economy and Comfort)" },
     partUnit: "Rs per km",
+  },
+  bargaining: {
+    label: "Price bargaining",
+    help: "Let riders change the price themselves before they book. The driver sees the rider's price and decides whether to accept.",
   },
   feature_flags: {
     label: "Features",
@@ -88,6 +92,13 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
 };
 
 export const toSnake = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+
+/** Setting names back to the server's own spelling, inside groups too (the API sends them camelCased). */
+export function toServerNames(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toServerNames);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [toSnake(k), toServerNames(v)]));
+}
 
 export const settingInfo = (key: string): SettingInfo | undefined => SETTING_INFO[toSnake(key)];
 

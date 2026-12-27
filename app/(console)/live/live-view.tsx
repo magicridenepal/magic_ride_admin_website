@@ -12,6 +12,7 @@ import { Button, Card, cx } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
+import { RIDE_TYPES, rideTypeLabel, type RideType } from "@/lib/mappers";
 import { PersonCell, VehicleTag } from "@/components/entities";
 
 interface LiveDriver {
@@ -45,7 +46,7 @@ function normalize(raw: AnyRecord): LiveDriver | null {
 
 export function LiveView() {
   const [paused, setPaused] = useState(false);
-  const [vehicle, setVehicle] = useState<"all" | "bike" | "car">("all");
+  const [vehicle, setVehicle] = useState<"all" | RideType>("all");
   const [selected, setSelected] = useState<string | null>(null);
 
   const q = useQuery({
@@ -71,7 +72,7 @@ export function LiveView() {
         lng: d.lng,
         color: d.busy ? "#2456c7" : "#17784f",
         tooltip: d.name ?? d.phone ?? d.id,
-        popup: `<b>${escapeHtml(d.name ?? "Driver")}</b><br/>${escapeHtml(d.phone ?? "")}<br/>${escapeHtml(d.vehicleType ?? "")}, ${d.busy ? "on a trip" : "free"}<br/><a href="/drivers/${encodeURIComponent(d.id)}">Open driver</a>`,
+        popup: `<b>${escapeHtml(d.name ?? "Driver")}</b><br/>${escapeHtml(d.phone ?? "")}<br/>${escapeHtml(rideTypeLabel(d.vehicleType ?? ""))}, ${d.busy ? "on a trip" : "free"}<br/><a href="/drivers/${encodeURIComponent(d.id)}">Open driver</a>`,
       })),
     [drivers],
   );
@@ -91,8 +92,7 @@ export function LiveView() {
               onChange={setVehicle}
               options={[
                 { value: "all", label: "All vehicles" },
-                { value: "bike", label: "Bikes" },
-                { value: "car", label: "Cars" },
+                ...RIDE_TYPES.map((t) => ({ value: t, label: rideTypeLabel(t) })),
               ]}
             />
             <Button size="sm" onClick={() => setPaused((p) => !p)} icon={paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}>

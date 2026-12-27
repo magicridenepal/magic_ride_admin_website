@@ -7,6 +7,12 @@
 import type { AnyRecord } from "./api";
 import { humanize, num, pick, str } from "./format";
 
+/** What riders book. The server calls Economy "car". */
+export const RIDE_TYPES = ["bike", "car", "comfort"] as const;
+export type RideType = (typeof RIDE_TYPES)[number];
+const RIDE_TYPE_LABELS: Record<string, string> = { bike: "Bike", car: "Economy", comfort: "Comfort" };
+export const rideTypeLabel = (type: string) => RIDE_TYPE_LABELS[type] ?? type;
+
 export const rideMap = {
   id: (r: unknown) => str(r, "id", "rideId"),
   status: (r: unknown) => str(r, "status", "state"),

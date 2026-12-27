@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
 import { dateTime, humanize, money, num, pick, str } from "@/lib/format";
-import { cancelReason, km, minutes, rideMap } from "@/lib/mappers";
+import { cancelReason, km, minutes, rideMap, rideTypeLabel } from "@/lib/mappers";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
 import { Avatar, Button, Card, CardHeader, cx, Field, Input, StatusBadge, statusLabel, Textarea } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
@@ -85,6 +85,7 @@ const FARE_WORDS: Record<string, string> = {
   time: "Time",
   surge: "Busy-time extra",
   minimumAdjustment: "Added to reach the lowest price",
+  bargain: "Changed by the rider when booking",
   platformFee: "Platform fee",
   adjustment: "Changed by staff",
 };
@@ -327,7 +328,7 @@ export function RideDetailView() {
                   </div>
                   <div>
                     <dt className="text-[13px] text-muted">Vehicle</dt>
-                    <dd className="font-medium capitalize">{rideMap.vehicleType(ride) ?? "—"}</dd>
+                    <dd className="font-medium">{rideTypeLabel(rideMap.vehicleType(ride) ?? "—")}</dd>
                   </div>
                 </dl>
               </div>

@@ -2,7 +2,7 @@
 
 import { Bike, Car } from "lucide-react";
 import { money } from "@/lib/format";
-import { rideMap } from "@/lib/mappers";
+import { rideMap, rideTypeLabel } from "@/lib/mappers";
 import { Avatar } from "./ui/primitives";
 
 export function PersonCell({
@@ -66,9 +66,9 @@ export function VehicleIcon({ type, className = "size-4" }: { type?: string; cla
 export function VehicleTag({ type }: { type?: string }) {
   if (!type) return <span className="text-subtle">—</span>;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle text-[13px] capitalize text-muted">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle text-[13px] text-muted">
       <VehicleIcon type={type} className="size-3.5" />
-      {type}
+      {rideTypeLabel(type)}
     </span>
   );
 }
