@@ -13,9 +13,13 @@ import { LogoLoader } from "@/components/ui/logo-spinner";
 import { NumberInput } from "@/components/ui/number-input";
 import { Modal } from "@/components/ui/modal";
 import { VehicleIcon } from "@/components/entities";
+import { RIDE_TYPES, rideTypeLabel, type RideType } from "@/lib/mappers";
 
-const VEHICLES = ["bike", "car"] as const;
-type Vehicle = (typeof VEHICLES)[number];
+const ABOUT: Record<RideType, string> = {
+  bike: "Motorbikes and scooters",
+  car: "Every approved car",
+  comfort: "Only cars you marked for Comfort on the driver's page",
+};
 
 /** One distance band. `uptoKm: null` = no upper limit (must be the last band). perKm in paisa. */
 interface Slab {
@@ -127,11 +131,14 @@ function MoneyInput({ value, onChange }: { value: number; onChange: (paisa: numb
 
 function EditPricingModal({
   vehicle,
+  copiedFrom,
   initial,
   zones,
   onClose,
 }: {
-  vehicle: Vehicle;
+  vehicle: RideType;
+  /** Set when there is no price yet and the form starts from another type's prices. */
+  copiedFrom?: string;
   initial: Pricing;
   zones: AnyRecord[];
   onClose: () => void;
@@ -153,10 +160,11 @@ function EditPricingModal({
     staleTime: 60_000,
   });
   const caps = (settings.data?.maxPerKmPaisa ?? settings.data?.max_per_km_paisa) as Record<string, number | null> | undefined;
-  const cap = typeof caps?.[vehicle] === "number" ? (caps[vehicle] as number) : null;
+  const capKey = vehicle === "bike" ? "bike" : "car"; // Comfort is a car too
+  const cap = typeof caps?.[capKey] === "number" ? (caps[capKey] as number) : null;
   const capMessage = (paisa: number) =>
     cap !== null && paisa > cap
-      ? `Above the ${vehicle === "bike" ? "Bike" : "Car"} limit of ${money(cap)}/km. Lower it, or raise "max per km" in Settings.`
+      ? `Above the ${capKey} limit of ${money(cap)}/km. Lower it, or raise "Highest price per km" in App settings.`
       : undefined;
   const perKmError = capMessage(p.perKm);
   const slabCapError = p.distanceSlabs.map((s) => capMessage(s.perKm)).find(Boolean);
@@ -190,7 +198,7 @@ function EditPricingModal({
     // distanceSlabs is always sent: [] switches back to the flat per-km rate
     mutationFn: () => api.put(`pricing/${vehicle}`, p),
     onSuccess: () => {
-      toast.success(`${vehicle === "bike" ? "Bike" : "Car"} prices saved`, {
+      toast.success(`${rideTypeLabel(vehicle)} prices saved`, {
         description: "New rides will use these rates immediately.",
       });
       qc.invalidateQueries({ queryKey: ["pricing"] });
@@ -204,7 +212,7 @@ function EditPricingModal({
       open
       onClose={onClose}
       size="lg"
-      title={<span>Edit {vehicle === "bike" ? "Bike" : "Car"} prices</span>}
+      title={<span>{copiedFrom ? "Set" : "Edit"} {rideTypeLabel(vehicle)} prices</span>}
       description="New prices apply to new bookings right away. Old prices are kept in the history below."
       footer={
         <>
@@ -215,6 +223,12 @@ function EditPricingModal({
         </>
       }
     >
+      {copiedFrom && (
+        <p className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-sm">
+          These are {copiedFrom}&apos;s prices, to give you a start. Change them, then save. Riders see{" "}
+          {rideTypeLabel(vehicle)} as soon as you save.
+        </p>
+      )}
       <div className="grid gap-6 md:grid-cols-[1fr_220px]">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Starting price" hint="Added to every ride, before distance and time">
@@ -361,7 +375,7 @@ function EditPricingModal({
 
 export function PricingView() {
   const [history, setHistory] = useState(false);
-  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [editing, setEditing] = useState<RideType | null>(null);
   const [km, setKm] = useState(5);
   const [min, setMin] = useState(15);
 
@@ -377,12 +391,14 @@ export function PricingView() {
 
   const rows = findRows(q.data);
   // Current pricing: either `{bike: {...}, car: {...}}` or a list with vehicleType (+ isActive / latest first).
-  const current = (v: Vehicle): AnyRecord | undefined => {
+  const current = (v: RideType): AnyRecord | undefined => {
     const asMap = q.data && typeof q.data === "object" && !Array.isArray(q.data) ? (q.data as AnyRecord)[v] : undefined;
     if (asMap && typeof asMap === "object" && !Array.isArray(asMap)) return asMap as AnyRecord;
     const forV = rows.filter((r) => str(r, "vehicleType", "vehicle_type") === v);
     return forV.find((r) => r.isActive === true || r.active === true) ?? forV[0];
   };
+  // Comfort has no prices at first: start its form from Economy's
+  const copyEconomy = editing === "comfort" && !current("comfort") ? readPricing(current("car")) : undefined;
   const historyRows = rows.length
     ? rows
     : findRows((q.data as AnyRecord | undefined)?.history);
@@ -391,7 +407,7 @@ export function PricingView() {
     <>
       <PageHeader
         title="Prices"
-        description="What riders pay for each vehicle type. All amounts are in Nepalese rupees (Rs)."
+        description="What riders pay for Bike, Economy and Comfort. All amounts are in Nepalese rupees (Rs)."
         actions={
           <label className="flex items-center gap-2 text-sm text-muted">
             <History className="size-4" /> Past changes
@@ -406,8 +422,8 @@ export function PricingView() {
         </Card>
       ) : (
         <>
-          <div className="mb-6 grid gap-6 lg:grid-cols-2">
-            {VEHICLES.map((v) => {
+          <div className="mb-6 grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+            {RIDE_TYPES.map((v) => {
               const raw = current(v);
               const p = readPricing(raw);
               const est = p ? estimate(p, km, min) : undefined;
@@ -415,13 +431,13 @@ export function PricingView() {
                 <Card key={v} className="overflow-hidden">
                   <CardHeader
                     title={
-                      <span className="flex items-center gap-2 capitalize">
+                      <span className="flex items-center gap-2">
                         <VehicleIcon type={v} className="size-5 text-muted" />
-                        {v}
+                        {rideTypeLabel(v)}
                         {p && p.surgeMultiplier > 1 && <Badge tone="warning">{p.surgeMultiplier}× busy-time price</Badge>}
                       </span>
                     }
-                    description={raw ? `Updated ${dateTime(str(raw, "updatedAt", "effectiveFrom", "createdAt"))}` : undefined}
+                    description={`${ABOUT[v]}${raw ? `. Updated ${dateTime(str(raw, "updatedAt", "effectiveFrom", "createdAt"))}` : ""}`}
                     actions={
                       <Button size="sm" icon={<Pencil className="size-3.5" />} disabled={q.isLoading} onClick={() => setEditing(v)}>
                         Edit
@@ -464,7 +480,7 @@ export function PricingView() {
                       )}
                     </div>
                   ) : (
-                    <EmptyState title="No prices set yet" description="Set prices before riders can book this vehicle type." action={<Button size="sm" variant="primary" onClick={() => setEditing(v)}>Set prices</Button>} />
+                    <EmptyState title="No prices set yet" description={`Riders don't see ${rideTypeLabel(v)} in the app until you set its prices.`} action={<Button size="sm" variant="primary" onClick={() => setEditing(v)}>Set prices</Button>} />
                   )}
                 </Card>
               );
@@ -496,7 +512,7 @@ export function PricingView() {
                   <table className="w-full min-w-[720px] text-sm">
                     <thead>
                       <tr className="border-b border-border bg-surface-2/60 text-left text-[13px] font-medium text-muted">
-                        {["Vehicle", "Starting price", "Per km", "Per minute", "Lowest price", "Magic Ride share", "Busy-time boost", "Used from"].map((h) => (
+                        {["Ride type", "Starting price", "Per km", "Per minute", "Lowest price", "Magic Ride share", "Busy-time boost", "Used from"].map((h) => (
                           <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>
                         ))}
                       </tr>
@@ -506,7 +522,7 @@ export function PricingView() {
                         const p = readPricing(r)!;
                         return (
                           <tr key={str(r, "id") ?? i} className="tabular border-b border-border last:border-0">
-                            <td className="px-4 py-2.5 capitalize">{str(r, "vehicleType") ?? "—"}</td>
+                            <td className="px-4 py-2.5">{rideTypeLabel(str(r, "vehicleType") ?? "—")}</td>
                             <td className="px-4 py-2.5">{money(p.baseFare)}</td>
                             <td className="px-4 py-2.5" title={slabSummary(p.distanceSlabs).map((s) => `${s.label}: ${s.rate}`).join("\n") || undefined}>
                               {p.distanceSlabs.length ? `${p.distanceSlabs.length} bands` : money(p.perKm)}
@@ -536,8 +552,9 @@ export function PricingView() {
         <EditPricingModal
           vehicle={editing}
           zones={zones.data ?? []}
+          copiedFrom={copyEconomy ? rideTypeLabel("car") : undefined}
           initial={
-            readPricing(current(editing)) ?? {
+            readPricing(current(editing)) ?? copyEconomy ?? {
               zoneId: null,
               baseFare: 0,
               perKm: 0,

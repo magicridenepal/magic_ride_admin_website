@@ -1,18 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
+import { Braces, RotateCcw, Save, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Badge, Button, Card, CardHeader, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { NumberInput } from "@/components/ui/number-input";
 import { Tabs } from "@/components/ui/details";
-import { partLabel, settingInfo, type SettingInfo } from "@/lib/setting-labels";
-import { Modal } from "@/components/ui/modal";
+import { partLabel, settingInfo, toServerNames, type SettingInfo } from "@/lib/setting-labels";
 
 type Values = Record<string, unknown>;
 
@@ -101,23 +100,97 @@ function GroupField({
   );
 }
 
+interface Bargaining {
+  mode: "off" | "increase" | "decrease" | "both";
+  max_increase_percent: number;
+  max_decrease_percent: number;
+}
+
+const isBargaining = (k: string, v: unknown): v is Bargaining =>
+  k === "bargaining" && !!v && typeof v === "object" && "mode" in v;
+
+/** The server refuses anything outside these limits. */
+const clampPercent = (n: number, max: number) => Math.min(max, Math.max(0, Math.round(n)));
+
+function BargainingField({ value, onChange }: { value: Bargaining; onChange: (v: unknown) => void }) {
+  const { mode, max_increase_percent: up, max_decrease_percent: down } = value;
+  const canRaise = mode === "increase" || mode === "both";
+  const canLower = mode === "decrease" || mode === "both";
+  const rupees = [canLower && 200 - (200 * down) / 100, canRaise && 200 + (200 * up) / 100].filter(
+    (n): n is number => typeof n === "number",
+  );
+  return (
+    <div className="space-y-3">
+      <Select
+        value={mode}
+        onChange={(e) => onChange({ ...value, mode: e.target.value })}
+        aria-label="What riders may do with the price"
+      >
+        <option value="off">Off: riders can&apos;t change the price</option>
+        <option value="increase">Riders can only raise the price</option>
+        <option value="decrease">Riders can only lower the price</option>
+        <option value="both">Riders can raise or lower the price</option>
+      </Select>
+      {canRaise && (
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-sm">Most they can add</span>
+          <span className="flex items-center gap-2">
+            <NumberInput
+              className="tabular w-28"
+              min={0}
+              max={200}
+              value={up}
+              onValueChange={(n) => onChange({ ...value, max_increase_percent: clampPercent(n, 200) })}
+            />
+            <span className="w-20 text-xs text-muted">% of the price</span>
+          </span>
+        </label>
+      )}
+      {canLower && (
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-sm">Most they can take off</span>
+          <span className="flex items-center gap-2">
+            <NumberInput
+              className="tabular w-28"
+              min={0}
+              max={90}
+              value={down}
+              onValueChange={(n) => onChange({ ...value, max_decrease_percent: clampPercent(n, 90) })}
+            />
+            <span className="w-20 text-xs text-muted">% of the price</span>
+          </span>
+        </label>
+      )}
+      {mode !== "off" && (
+        <p className="text-xs text-muted">
+          Example: on a Rs 200 ride they can choose{" "}
+          {mode === "both"
+            ? `from Rs ${Math.ceil(rupees[0])} to Rs ${Math.floor(rupees[1])}`
+            : mode === "increase"
+              ? `up to Rs ${Math.floor(rupees[0])}`
+              : `down to Rs ${Math.ceil(rupees[0])}`}
+          .{canLower && " The price never goes below the vehicle's lowest price."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SettingRow({
   k,
   value,
   dirty,
   onChange,
-  onRemove,
 }: {
   k: string;
   value: unknown;
   dirty: boolean;
   onChange: (v: unknown) => void;
-  onRemove: () => void;
 }) {
   const t = valueType(value);
   const info = settingInfo(k);
   return (
-    <div className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] md:items-start">
+    <div className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] md:items-start">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-sm font-medium">
           {info?.label ?? humanize(k)}
@@ -138,16 +211,14 @@ function SettingRow({
           </div>
         ) : t === "string" ? (
           <Input value={value as string} onChange={(e) => onChange(e.target.value)} className="w-32" />
+        ) : isBargaining(k, value) ? (
+          <BargainingField value={value} onChange={onChange} />
         ) : isSimpleGroup(value) ? (
           <GroupField info={info} value={value} onChange={onChange} />
         ) : (
           <JsonField value={value} onChange={onChange} />
         )}
       </div>
-      {/* The apps rely on the settings we know; only extra ones can be removed here. */}
-      {!info && <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${humanize(k)}`} title="Remove this setting (the app goes back to its built-in default)">
-        <Trash2 className="size-4" />
-      </Button>}
     </div>
   );
 }
@@ -155,11 +226,10 @@ function SettingRow({
 export function SettingsView() {
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ["settings"],
+    queryKey: ["settings", "server-names"],
     queryFn: async () => {
       const { data } = await api.get<AnyRecord>("settings");
-      const values = (data?.values ?? data ?? {}) as Values;
-      return values;
+      return toServerNames(data?.values ?? data ?? {}) as Values;
     },
   });
 
@@ -168,9 +238,6 @@ export function SettingsView() {
   const [rawText, setRawText] = useState("");
   const [rawError, setRawError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [newKey, setNewKey] = useState("");
-  const [newType, setNewType] = useState<"string" | "number" | "boolean" | "json">("string");
 
   const values = useMemo(() => draft ?? q.data ?? {}, [draft, q.data]);
   const original = useMemo(() => q.data ?? {}, [q.data]);
@@ -180,7 +247,8 @@ export function SettingsView() {
   }, [values, original]);
 
   const save = useMutation({
-    mutationFn: () => api.put("settings", { values }),
+    // Only what changed, so two people editing different settings don't undo each other
+    mutationFn: () => api.put("settings", { values: Object.fromEntries(dirtyKeys.map((k) => [k, values[k]])) }),
     onSuccess: () => {
       toast.success("Saved", { description: `${dirtyKeys.length} change(s) applied` });
       setDraft(null);
@@ -190,11 +258,6 @@ export function SettingsView() {
   });
 
   const update = (k: string, v: unknown) => setDraft({ ...values, [k]: v });
-  const remove = (k: string) => {
-    const next = { ...values };
-    delete next[k];
-    setDraft(next);
-  };
 
   const keys = Object.keys(values)
     .filter((k) => `${k} ${settingInfo(k)?.label ?? ""}`.toLowerCase().includes(filter.toLowerCase()))
@@ -245,15 +308,10 @@ export function SettingsView() {
           }
           actions={
             mode === "form" && (
-              <>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-                  <Input placeholder="Find a setting" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
-                </div>
-                <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
-                  Add setting
-                </Button>
-              </>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
+                <Input placeholder="Find a setting" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 w-48 pl-8 text-xs" />
+              </div>
             )
           }
         />
@@ -272,6 +330,13 @@ export function SettingsView() {
                 try {
                   const parsed = JSON.parse(e.target.value);
                   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+                  // The server only knows a fixed list of settings
+                  const wrong =
+                    Object.keys(original).find((k) => !(k in parsed)) ?? Object.keys(parsed).find((k) => !(k in original));
+                  if (wrong) {
+                    setRawError(`Settings can't be added, renamed or removed here, only changed. Check "${wrong}".`);
+                    return;
+                  }
                   setDraft(parsed);
                   setRawError(null);
                 } catch {
@@ -292,50 +357,11 @@ export function SettingsView() {
                 value={values[k]}
                 dirty={dirtyKeys.includes(k)}
                 onChange={(v) => update(k, v)}
-                onRemove={() => remove(k)}
               />
             ))}
           </div>
         )}
       </Card>
-
-      <Modal
-        open={adding}
-        onClose={() => setAdding(false)}
-        size="sm"
-        title="Add a new setting"
-        footer={
-          <>
-            <Button onClick={() => setAdding(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={!/^[A-Za-z][\w.]*$/.test(newKey) || newKey in values}
-              onClick={() => {
-                const initial = { string: "", number: 0, boolean: false, json: {} }[newType];
-                update(newKey, initial);
-                setNewKey("");
-                setAdding(false);
-              }}
-            >
-              Add
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <Field label="Setting name" hint="Only use the exact name the tech team gave you. Letters, numbers, _ and . only." error={newKey in values ? "Key already exists" : undefined}>
-            <Input value={newKey} onChange={(e) => setNewKey(e.target.value.trim())} placeholder="e.g. driverSearchRadiusKm" className="font-mono" />
-          </Field>
-          <Field label="Type">
-            <Select value={newType} onChange={(e) => setNewType(e.target.value as typeof newType)}>
-              <option value="string">Text</option>
-              <option value="number">Number</option>
-              <option value="boolean">On / off</option>
-              <option value="json">Code (advanced)</option>
-            </Select>
-          </Field>
-        </div>
-      </Modal>
     </>
   );
 }

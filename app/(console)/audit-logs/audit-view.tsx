@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string> = {
   "admin.login": "Signed in",
   "admin.totp_enabled": "Turned on 2-step sign-in",
   "driver.kyc_approve": "Approved a driver",
+  "vehicle.comfort": "Changed who gets Comfort rides",
   "driver.kyc_reject": "Rejected a driver's documents",
   "media.view": "Looked at a document",
   "place_report.status": "Updated a missing place",

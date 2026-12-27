@@ -7,7 +7,7 @@ import { useClientValue } from "@/lib/hooks";
 import { toast } from "sonner";
 import { api, request, type AnyRecord } from "@/lib/api";
 import { dateOnly, integer, money, num, pick, str, todayISO } from "@/lib/format";
-import { RIDE_STATUSES } from "@/lib/mappers";
+import { RIDE_STATUSES, rideTypeLabel } from "@/lib/mappers";
 import { moneyPerDay, readRevenue, type MoneyRow } from "@/lib/reports";
 import { BarChart } from "@/components/ui/bar-chart";
 import { Tabs } from "@/components/ui/details";
@@ -175,7 +175,7 @@ export function ReportsView() {
                   <NumberTable
                     className="border-t border-border lg:border-t-0"
                     rows={rev.byVehicle}
-                    columns={moneyColumns({ header: "Vehicle", cell: (r) => r.key.charAt(0).toUpperCase() + r.key.slice(1) })}
+                    columns={moneyColumns({ header: "Ride type", cell: (r) => rideTypeLabel(r.key) })}
                   />
                 </div>
               </>
