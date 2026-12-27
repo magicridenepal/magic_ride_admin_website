@@ -3,6 +3,7 @@ import {
   BarChart3,
   Car,
   FileClock,
+  KeyRound,
   LayoutDashboard,
   Map,
   MapPinned,
@@ -45,6 +46,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/drivers", label: "Drivers", icon: Car },
       { href: "/users", label: "User accounts", icon: Users },
       { href: "/places", label: "Missing places", icon: MapPinPlus, roles: ["super_admin", "operations", "support"] },
+      { href: "/rentals", label: "Things to rent", icon: KeyRound, roles: ["super_admin", "operations", "support"] },
     ],
   },
   {
