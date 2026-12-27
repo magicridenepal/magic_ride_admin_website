@@ -1,74 +1,184 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CircleDollarSign, Clock, Route as RouteIcon, Star } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
-import { dateTime, humanize, isMoneyKey, money, num, pick, str } from "@/lib/format";
-import { km, minutes, rideMap } from "@/lib/mappers";
+import { dateTime, humanize, money, num, pick, str } from "@/lib/format";
+import { cancelReason, km, minutes, rideMap } from "@/lib/mappers";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Field, Input, StatusBadge, Textarea } from "@/components/ui/primitives";
+import { Avatar, Button, Card, CardHeader, cx, Field, Input, StatusBadge, statusLabel, Textarea } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { stripLeadingZeros } from "@/components/ui/number-input";
-import { AutoFields, IdChip, KeyValue, RawJson } from "@/components/ui/details";
+import { IdChip, RawJson } from "@/components/ui/details";
 import { Modal } from "@/components/ui/modal";
-import { PersonCell, RouteCell, VehicleTag } from "@/components/entities";
+import { RouteCell } from "@/components/entities";
 import { MapView, type MapMarker } from "@/components/map-view";
 
-function Timeline({ ride }: { ride: AnyRecord }) {
-  const events = pick<AnyRecord[]>(ride, "events", "timeline", "statusHistory", "history");
-  const stamps: [string, string][] = Array.isArray(events)
-    ? events.map((e) => [
-        str(e, "status", "type", "event", "name") ?? "event",
-        str(e, "at", "createdAt", "timestamp", "ts") ?? "",
-      ])
-    : (
-        [
-          ["Requested", str(ride, "createdAt", "requestedAt")],
-          ["Accepted", str(ride, "acceptedAt")],
-          ["Driver arrived", str(ride, "arrivedAt")],
-          ["Trip started", str(ride, "startedAt")],
-          ["Completed", str(ride, "completedAt")],
-          ["Cancelled", str(ride, "cancelledAt")],
-        ] as [string, string | undefined][]
-      ).filter((x): x is [string, string] => Boolean(x[1]));
+const EVENT_WORDS: Record<string, string> = {
+  requested: "Rider asked for a ride",
+  searching: "Looking for a driver",
+  accepted: "Driver accepted",
+  driver_arriving: "Driver on the way to pickup",
+  arrived: "Driver reached the pickup point",
+  in_progress: "Trip started",
+  completed: "Trip completed",
+  cancelled_by_passenger: "Rider cancelled",
+  cancelled_by_driver: "Driver cancelled",
+  no_driver_found: "No driver was found",
+  expired: "Request ran out of time",
+};
 
-  if (!stamps.length) return <p className="text-sm text-muted">No timeline events recorded.</p>;
+const eventWords = (status: string) => EVENT_WORDS[status.toLowerCase()] ?? statusLabel(status);
+
+function Timeline({ ride }: { ride: AnyRecord }) {
+  const events = pick<AnyRecord[]>(ride, "timeline");
+  const steps: { label: string; at: string; staff: boolean }[] =
+    Array.isArray(events) && events.length
+      ? events.map((e) => ({
+          label: eventWords(str(e, "to", "status") ?? "Updated"),
+          at: str(e, "at", "createdAt") ?? "",
+          staff: str(e, "actorType") === "admin",
+        }))
+      : [
+          ["requested", str(ride, "createdAt", "requestedAt")],
+          ["accepted", str(ride, "acceptedAt")],
+          ["arrived", str(ride, "arrivedAt")],
+          ["in_progress", str(ride, "startedAt")],
+          ["completed", str(ride, "completedAt")],
+          [rideMap.status(ride) ?? "cancelled", str(ride, "cancelledAt")],
+        ]
+          .filter((x): x is [string, string] => Boolean(x[1]))
+          .map(([status, at]) => ({ label: eventWords(status), at, staff: false }));
+
+  if (!steps.length) return <p className="text-sm text-muted">No steps recorded for this ride.</p>;
   return (
-    <ol className="relative space-y-5 border-l border-border pl-5">
-      {stamps.map(([label, at], i) => (
-        <li key={`${label}-${i}`} className="relative">
-          <span className="absolute -left-[26px] top-1 size-3 rounded-full border-2 border-surface bg-primary" />
-          <p className="text-sm font-medium capitalize">{label.replace(/_/g, " ")}</p>
-          <p className="text-xs text-muted">{dateTime(at)}</p>
+    <ol>
+      {steps.map((s, i) => (
+        <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+          {i < steps.length - 1 && <span className="absolute left-[3.5px] top-3 h-full w-px bg-border-strong" aria-hidden />}
+          <span
+            className={cx(
+              "relative mt-1.5 size-2 shrink-0 rounded-full",
+              i === steps.length - 1 ? "bg-primary" : "bg-border-strong",
+            )}
+          />
+          <div>
+            <p className="text-sm">
+              {s.label}
+              {s.staff && <span className="text-muted"> (by staff)</span>}
+            </p>
+            <p className="tabular text-xs text-muted">{dateTime(s.at)}</p>
+          </div>
         </li>
       ))}
     </ol>
   );
 }
 
-function FareBreakdown({ ride }: { ride: AnyRecord }) {
-  const fare = pick<AnyRecord>(ride, "fare", "fareBreakdown", "pricing");
-  const source = fare && typeof fare === "object" ? fare : ride;
-  const rows = Object.entries(source).filter(([k, v]) => typeof v === "number" && isMoneyKey(k)) as [string, number][];
-  const total = rideMap.total(ride);
+const FARE_WORDS: Record<string, string> = {
+  base: "Starting price",
+  distance: "Distance",
+  time: "Time",
+  surge: "Busy-time extra",
+  minimumAdjustment: "Added to reach the lowest price",
+  platformFee: "Platform fee",
+  adjustment: "Changed by staff",
+};
+
+function Row({ label, children, strong }: { label: string; children: ReactNode; strong?: boolean }) {
   return (
-    <div className="space-y-2.5">
-      {rows
-        .filter(([k]) => !/^(total|finalTotal|fareTotal|totalFare)$/i.test(k))
-        .map(([k, v]) => (
-          <div key={k} className="flex justify-between text-sm">
-            <span className="text-muted">{humanize(k)}</span>
-            <span className="tabular">{money(v)}</span>
+    <div className={cx("flex items-baseline justify-between gap-4", strong ? "text-base font-semibold" : "text-sm")}>
+      <dt className={strong ? "" : "text-muted"}>{label}</dt>
+      <dd className="tabular text-right">{children}</dd>
+    </div>
+  );
+}
+
+function Price({ ride }: { ride: AnyRecord }) {
+  const fare = pick<AnyRecord>(ride, "fare");
+  const parts = Object.entries(fare && typeof fare === "object" ? fare : {}).filter(
+    (e): e is [string, number] => typeof e[1] === "number" && e[1] !== 0 && e[0] in FARE_WORDS,
+  );
+  const total = rideMap.total(ride);
+  const share = num(ride, "commission.amount");
+  const cancelFee = num(ride, "cancellationFee.amount");
+  const paid = rideMap.paymentStatus(ride);
+  return (
+    <dl className="space-y-2.5">
+      {total === undefined ? (
+        <>
+          <Row label="Price shown when booking" strong>
+            {money(rideMap.estimate(ride))}
+          </Row>
+          <p className="text-[13px] text-muted">There is no final price because this ride has not been completed.</p>
+        </>
+      ) : (
+        <>
+          {parts.map(([k, v]) => (
+            <Row key={k} label={FARE_WORDS[k]}>
+              {money(v)}
+            </Row>
+          ))}
+          <div className="border-t border-border pt-2.5">
+            <Row label="Rider pays" strong>
+              {money(total)}
+            </Row>
           </div>
-        ))}
-      <div className="flex justify-between border-t border-border pt-2.5 text-base font-semibold">
-        <span>Total</span>
-        <span className="tabular">{money(total)}</span>
+          {!!share && <Row label="Magic Ride's share of this">{money(share)}</Row>}
+        </>
+      )}
+      {!!cancelFee && <Row label="Cancellation charge">{money(cancelFee)}</Row>}
+      <Row label="Payment">
+        <span className="capitalize">{rideMap.payment(ride) ?? "—"}</span>
+        {paid && (total !== undefined || !/pending/i.test(paid)) && `, ${/pending/i.test(paid) ? "not paid yet" : statusLabel(paid).toLowerCase()}`}
+      </Row>
+    </dl>
+  );
+}
+
+function Person({ role, name, phone, avatar, href, score, extra }: {
+  role: string;
+  name?: string;
+  phone?: string;
+  avatar?: string;
+  href?: string;
+  score?: AnyRecord;
+  extra?: ReactNode;
+}) {
+  const comment = str(score, "comment");
+  return (
+    <div className="min-w-0 p-5">
+      <p className="mb-2.5 text-[13px] text-muted">{role}</p>
+      <div className="flex items-center gap-3">
+        <Avatar name={name} src={avatar} size={40} />
+        <div className="min-w-0">
+          <p className="truncate font-medium">
+            {href ? (
+              <Link href={href} className="hover:text-primary hover:underline">
+                {name ?? "No name given"}
+              </Link>
+            ) : (
+              name ?? "No name given"
+            )}
+          </p>
+          {phone && (
+            <a href={`tel:${phone}`} className="tabular text-sm text-primary hover:underline">
+              {phone}
+            </a>
+          )}
+        </div>
       </div>
+      {extra && <p className="mt-3 text-sm text-muted">{extra}</p>}
+      {score && (
+        <p className="mt-3 text-sm text-muted">
+          Gave <span className="font-medium text-fg">{num(score, "score")} out of 5</span> stars
+          {comment && <>: “{comment}”</>}
+        </p>
+      )}
     </div>
   );
 }
@@ -86,25 +196,25 @@ function AdjustFareModal({ ride, open, onClose }: { ride: AnyRecord; open: boole
   const mutation = useMutation({
     mutationFn: () => api.post(`rides/${id}/adjust-fare`, { newTotal: paisa, reason: reason.trim() }),
     onSuccess: () => {
-      toast.success("Fare adjusted", { description: `New total ${money(paisa)}` });
+      toast.success("Price changed", { description: `New total ${money(paisa)}` });
       qc.invalidateQueries({ queryKey: ["ride", id] });
       qc.invalidateQueries({ queryKey: ["list", "rides"] });
       onClose();
     },
-    onError: (e: Error) => toast.error("Couldn't adjust fare", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't change the price", { description: e.message }),
   });
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Adjust fare"
-      description="The change is recorded in the audit log with your reason."
+      title="Change ride price"
+      description="Use this for refunds or mistakes. Your name and reason are saved in the activity log."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={!valid} loading={mutation.isPending} onClick={() => mutation.mutate()}>
-            Save new fare
+            Save new price
           </Button>
         </>
       }
@@ -119,15 +229,15 @@ function AdjustFareModal({ ride, open, onClose }: { ride: AnyRecord; open: boole
             </span>
           )}
         </div>
-        <Field label="New total (Rs)" hint="Enter rupees; stored as paisa.">
+        <Field label="New price (Rs)" hint="The full amount the rider pays, in rupees.">
           <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(stripLeadingZeros(e.target.value))} />
         </Field>
-        <Field label="Reason" hint="Minimum 3 characters. Visible to finance and in the audit log.">
+        <Field label="Why are you changing it?" hint="Super admins can see this in the activity log.">
           <Textarea
             maxLength={500}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Route deviation reported by passenger, refunding detour"
+            placeholder="For example: driver took a longer road, refunding the extra"
           />
         </Field>
       </div>
@@ -157,157 +267,156 @@ export function RideDetailView() {
   const pickup = ride ? rideMap.pickupLatLng(ride) : undefined;
   const dest = ride ? rideMap.destinationLatLng(ride) : undefined;
   const markers: MapMarker[] = [
-    ...(pickup ? [{ id: "p", ...pickup, color: "#12805c", tooltip: "Pickup" }] : []),
-    ...(dest ? [{ id: "d", ...dest, color: "#c8293a", tooltip: "Destination" }] : []),
+    ...(pickup ? [{ id: "p", ...pickup, color: "#17784f", tooltip: "Pickup" }] : []),
+    ...(dest ? [{ id: "d", ...dest, color: "#c42b2b", tooltip: "Drop-off" }] : []),
   ];
-  const rating = ride ? num(ride, "rating.score", "passengerRating", "driverRating", "rating") : undefined;
+  const driven = (pick<AnyRecord[]>(ride, "route") ?? [])
+    .map((p) => [num(p, "lat"), num(p, "lng")])
+    .filter((p): p is [number, number] => p[0] !== undefined && p[1] !== undefined);
+  const ratings = pick<AnyRecord[]>(ride, "ratings") ?? [];
+  const scoreBy = (id: string | undefined) => ratings.find((r) => id && str(r, "raterId") === id);
+  const sos = pick<AnyRecord[]>(ride, "sos") ?? [];
+  const issues = pick<AnyRecord[]>(ride, "issues") ?? [];
+  const offers = pick<AnyRecord[]>(ride, "offers") ?? [];
+  const hasDriver = ride && (rideMap.driverName(ride) || rideMap.driverPhone(ride));
+  const why = cancelReason(ride);
 
   return (
     <>
-      <Link href="/rides" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Back to rides
+      <Link href="/rides" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg md:hidden">
+        <ArrowLeft className="size-4" /> All rides
       </Link>
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
-            Ride details {ride && <StatusBadge status={rideMap.status(ride)} />}
+            {ride ? `Ride on ${dateTime(rideMap.createdAt(ride))}` : "Ride"} {ride && <StatusBadge status={rideMap.status(ride)} />}
           </span>
         }
-        description={ride ? <IdChip id={rideMap.id(ride)} /> : undefined}
-        actions={
-          ride && (
-            <Button variant="primary" icon={<CircleDollarSign className="size-4" />} onClick={() => setAdjusting(true)}>
-              Adjust fare
-            </Button>
-          )
-        }
+        description={ride ? <span className="flex items-center gap-1.5">Ride number <IdChip id={rideMap.id(ride)} /></span> : undefined}
+        actions={ride && rideMap.total(ride) !== undefined && <Button onClick={() => setAdjusting(true)}>Change price</Button>}
       />
 
       {!ride ? (
         <LogoLoader label="Loading ride…" fullPage />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-6">
+            {sos.length > 0 && (
+              <Link href="/sos" className="block rounded-lg border border-danger/50 bg-danger-soft px-5 py-3 text-sm text-danger hover:underline">
+                SOS was pressed on this ride{sos.some((s) => str(s, "status") !== "resolved") ? " and still needs action. Open SOS alerts" : ". It has been solved"}
+              </Link>
+            )}
             <Card className="overflow-hidden">
               {markers.length > 0 && (
                 <MapView
                   markers={markers}
-                  line={pickup && dest ? [[pickup.lat, pickup.lng], [dest.lat, dest.lng]] : undefined}
+                  line={driven.length > 1 ? driven : pickup && dest ? [[pickup.lat, pickup.lng], [dest.lat, dest.lng]] : undefined}
                   className="h-72 rounded-none"
                 />
               )}
-              <div className="grid gap-6 p-5 sm:grid-cols-[1fr_auto]">
+              <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <RouteCell from={rideMap.pickup(ride)} to={rideMap.destination(ride)} />
-                <div className="flex gap-6 text-sm">
+                <dl className="flex gap-8 text-sm">
                   <div>
-                    <p className="flex items-center gap-1 text-xs text-muted">
-                      <RouteIcon className="size-3" /> Distance
-                    </p>
-                    <p className="font-medium">{km(rideMap.distanceM(ride))}</p>
+                    <dt className="text-[13px] text-muted">Distance</dt>
+                    <dd className="font-medium">{km(rideMap.distanceM(ride))}</dd>
                   </div>
                   <div>
-                    <p className="flex items-center gap-1 text-xs text-muted">
-                      <Clock className="size-3" /> Duration
-                    </p>
-                    <p className="font-medium">{minutes(rideMap.durationS(ride))}</p>
+                    <dt className="text-[13px] text-muted">Trip time</dt>
+                    <dd className="font-medium">{minutes(rideMap.durationS(ride))}</dd>
                   </div>
-                </div>
+                  <div>
+                    <dt className="text-[13px] text-muted">Vehicle</dt>
+                    <dd className="font-medium capitalize">{rideMap.vehicleType(ride) ?? "—"}</dd>
+                  </div>
+                </dl>
               </div>
+              {(why || str(ride, "note")) && (
+                <dl className="space-y-1 border-t border-border px-5 py-3.5 text-sm">
+                  {why && (
+                    <div>
+                      <dt className="inline text-muted">Why it was cancelled: </dt>
+                      <dd className="inline">{why}</dd>
+                    </div>
+                  )}
+                  {str(ride, "note") && (
+                    <div>
+                      <dt className="inline text-muted">Note from the rider: </dt>
+                      <dd className="inline">{str(ride, "note")}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
             </Card>
 
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Card>
-                <CardHeader title="Passenger" />
-                <div className="p-5">
-                  <PersonCell name={rideMap.passengerName(ride)} sub={rideMap.passengerPhone(ride)} size={40} />
-                </div>
-              </Card>
-              <Card>
-                <CardHeader
-                  title="Driver"
-                  actions={
-                    rideMap.driverId(ride) && (
-                      <Link href={`/drivers/${rideMap.driverId(ride)}`} className="text-xs font-medium text-primary hover:underline">
-                        Profile
-                      </Link>
-                    )
+            <Card className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <Person
+                role="Rider"
+                name={rideMap.passengerName(ride)}
+                phone={rideMap.passengerPhone(ride)}
+                avatar={str(ride, "passenger.photoUrl")}
+                score={scoreBy(rideMap.passengerId(ride))}
+                extra={
+                  str(ride, "rider.name", "rider.phone") &&
+                  `Booked for someone else: ${[str(ride, "rider.name"), str(ride, "rider.phone")].filter(Boolean).join(", ")}`
+                }
+              />
+              {hasDriver ? (
+                <Person
+                  role="Driver"
+                  name={rideMap.driverName(ride)}
+                  phone={rideMap.driverPhone(ride)}
+                  avatar={str(ride, "driver.photoUrl")}
+                  href={rideMap.driverId(ride) && `/drivers/${rideMap.driverId(ride)}`}
+                  score={scoreBy(rideMap.driverId(ride))}
+                  extra={
+                    str(ride, "vehicle.plateNumber") &&
+                    [
+                      [str(ride, "vehicle.color"), str(ride, "vehicle.make"), str(ride, "vehicle.model")].filter(Boolean).join(" "),
+                      str(ride, "vehicle.plateNumber"),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
                   }
                 />
+              ) : (
                 <div className="p-5">
-                  {rideMap.driverName(ride) || rideMap.driverPhone(ride) ? (
-                    <PersonCell name={rideMap.driverName(ride)} sub={rideMap.driverPhone(ride)} size={40} />
-                  ) : (
-                    <p className="text-sm text-muted">No driver assigned</p>
-                  )}
+                  <p className="mb-2.5 text-[13px] text-muted">Driver</p>
+                  <p className="text-sm">No driver took this ride{offers.length > 0 && `. ${offers.length} ${offers.length === 1 ? "driver was" : "drivers were"} asked`}.</p>
                 </div>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader title="Trip information" />
-              <div className="space-y-5 p-5">
-                <KeyValue
-                  columns={3}
-                  items={[
-                    ["Vehicle type", <VehicleTag key="v" type={rideMap.vehicleType(ride)} />],
-                    ["Payment method", <span key="p" className="capitalize">{rideMap.payment(ride) ?? "—"}</span>],
-                    ["Payment status", <StatusBadge key="ps" status={rideMap.paymentStatus(ride)} />],
-                    ["Requested at", dateTime(rideMap.createdAt(ride))],
-                    ["Trip code", str(ride, "tripCode") ?? "—"],
-                    [
-                      "Rating",
-                      rating !== undefined ? (
-                        <span key="r" className="inline-flex items-center gap-1">
-                          <Star className="size-3.5 fill-warning text-warning" /> {rating}
-                        </span>
-                      ) : (
-                        "—"
-                      ),
-                    ],
-                  ]}
-                />
-                {(str(ride, "cancelReason", "cancellation.reasonCode", "cancelReasonCode") || str(ride, "note")) && (
-                  <div className="rounded-lg bg-surface-2 p-3 text-sm">
-                    {str(ride, "cancelReason", "cancellation.reasonCode", "cancelReasonCode") && (
-                      <p>
-                        <span className="text-muted">Cancellation: </span>
-                        {str(ride, "cancelReason", "cancellation.reasonCode", "cancelReasonCode")}
-                      </p>
-                    )}
-                    {str(ride, "note") && (
-                      <p>
-                        <span className="text-muted">Passenger note: </span>
-                        {str(ride, "note")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
+              )}
             </Card>
+
+            {issues.length > 0 && (
+              <Card>
+                <CardHeader title="Complaints about this ride" />
+                <ul className="divide-y divide-border">
+                  {issues.map((x, i) => (
+                    <li key={str(x, "id") ?? i} className="flex items-start justify-between gap-4 px-5 py-3">
+                      <div className="min-w-0 text-sm">
+                        <p className="font-medium">{humanize(str(x, "category") ?? "Complaint")}</p>
+                        <p className="text-muted">{str(x, "description") ?? "No description written"}</p>
+                      </div>
+                      <StatusBadge status={str(x, "status")} />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
             <RawJson data={ride} />
           </div>
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <Card>
-              <CardHeader title="Fare" />
+              <CardHeader title="Price" />
               <div className="p-5">
-                <FareBreakdown ride={ride} />
+                <Price ride={ride} />
               </div>
             </Card>
             <Card>
-              <CardHeader title="Timeline" />
-              <div className="p-5 pl-7">
+              <CardHeader title="What happened" />
+              <div className="p-5">
                 <Timeline ride={ride} />
-              </div>
-            </Card>
-            <Card>
-              <CardHeader title="Other fields" />
-              <div className="p-5">
-                <AutoFields
-                  data={ride}
-                  columns={1}
-                  exclude={["id", "status", "vehicleType", "paymentMethod", "createdAt", "tripCode", "note"]}
-                />
               </div>
             </Card>
           </div>

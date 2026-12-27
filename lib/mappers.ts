@@ -5,12 +5,12 @@
  * reads entities through these helpers. If the backend's field names change, fix them here.
  */
 import type { AnyRecord } from "./api";
-import { num, pick, str } from "./format";
+import { humanize, num, pick, str } from "./format";
 
 export const rideMap = {
   id: (r: unknown) => str(r, "id", "rideId"),
   status: (r: unknown) => str(r, "status", "state"),
-  vehicleType: (r: unknown) => str(r, "vehicleType", "vehicle_type", "vehicle.vehicleType"),
+  vehicleType: (r: unknown) => str(r, "vehicleType", "vehicle_type", "vehicle.vehicleType", "vehicle.type"),
   payment: (r: unknown) => str(r, "paymentMethod", "payment_method", "payment.method"),
   paymentStatus: (r: unknown) => str(r, "paymentStatus", "payment.status"),
   pickup: (r: unknown) =>
@@ -20,12 +20,14 @@ export const rideMap = {
   pickupLatLng: (r: unknown) => latLng(pick(r, "pickup", "origin", "from")),
   destinationLatLng: (r: unknown) => latLng(pick(r, "destination", "dropoff", "to")),
   total: (r: unknown) =>
-    num(r, "fare.total", "fareTotal", "totalFare", "total", "fare.finalTotal", "finalFare", "fare", "estimatedFare", "fare.estimated"),
+    num(r, "fare.total", "fare.total.amount", "fareTotal", "totalFare", "total", "fare.finalTotal", "finalFare", "fare", "estimatedFare", "fare.estimated"),
+  /** What the rider was quoted. Shown as "about Rs …" until the ride has a final price. */
+  estimate: (r: unknown) => num(r, "fareEstimate.amount", "fareEstimate"),
   distanceM: (r: unknown) => num(r, "distanceM", "distance_m", "distanceMeters", "fare.distanceM"),
   durationS: (r: unknown) => num(r, "durationS", "duration_s", "durationSeconds", "fare.durationS"),
   createdAt: (r: unknown) => str(r, "createdAt", "created_at", "requestedAt"),
   passengerName: (r: unknown) =>
-    str(r, "passenger.fullName", "passenger.name", "passengerName", "rider.fullName", "user.fullName"),
+    str(r, "passenger.fullName", "passenger.name", "passengerName", "rider.fullName", "user.fullName", "passenger.firstName"),
   passengerPhone: (r: unknown) => str(r, "passenger.phone", "passengerPhone", "rider.phone", "user.phone"),
   passengerId: (r: unknown) => str(r, "passenger.id", "passengerId", "riderId", "userId"),
   driverName: (r: unknown) => str(r, "driver.fullName", "driver.name", "driverName", "driver.user.fullName"),
@@ -88,7 +90,7 @@ export const sosMap = {
   lng: (s: unknown) => num(s, "lng", "location.lng"),
   createdAt: (s: unknown) => str(s, "createdAt", "created_at", "raisedAt"),
   resolvedAt: (s: unknown) => str(s, "resolvedAt", "resolved_at"),
-  resolutionNotes: (s: unknown) => str(s, "resolutionNotes", "notes", "resolution.notes"),
+  resolutionNotes: (s: unknown) => str(s, "resolutionNote", "resolutionNotes", "notes", "resolution.notes"),
   reporterName: (s: unknown) =>
     str(s, "reporter.fullName", "user.fullName", "passenger.fullName", "raisedBy.fullName", "reporterName"),
   reporterPhone: (s: unknown) => str(s, "reporter.phone", "user.phone", "passenger.phone", "raisedBy.phone"),
@@ -112,23 +114,53 @@ export function minutes(seconds: number | undefined) {
   return seconds === undefined ? "—" : `${Math.round(seconds / 60)} min`;
 }
 
+/** Backend Ride.status values (the server matches them exactly, upper-cased). Shown with statusLabel(). */
 export const RIDE_STATUSES = [
   "requested",
   "searching",
   "accepted",
+  "driver_arriving",
   "arrived",
-  "started",
+  "in_progress",
   "completed",
-  "cancelled",
-  "no_driver",
+  "cancelled_by_passenger",
+  "cancelled_by_driver",
+  "no_driver_found",
+  "expired",
 ];
 
 /** Backend Driver.kyc_status values. "pending" = submitted and waiting for review; "draft" = not submitted yet. */
 export const KYC_STATUSES = ["pending", "draft", "approved", "rejected", "suspended"];
 export const KYC_LABELS: Record<string, string> = {
-  pending: "Awaiting review",
-  draft: "Not submitted",
+  pending: "Waiting for check",
+  draft: "Not sent yet",
   approved: "Approved",
   rejected: "Rejected",
-  suspended: "Suspended",
+  suspended: "Banned",
+};
+
+/** Reasons the rider and driver apps send when a ride is cancelled. */
+export function cancelReason(r: unknown): string | undefined {
+  const code = str(r, "cancelReason", "cancellation.reasonCode", "cancelReasonCode");
+  if (!code) return undefined;
+  // Stored as "reason_code: what the person typed"
+  const [reason, ...comment] = code.split(": ");
+  return [humanize(reason.toLowerCase()), ...comment].join(": ");
+}
+
+export function docLabel(type: string | undefined): string {
+  if (!type) return "Document";
+  return DOC_LABELS[type.toLowerCase()] ?? humanize(type.toLowerCase());
+}
+
+const DOC_LABELS: Record<string, string> = {
+  national_id: "Citizenship or national ID",
+  citizenship: "Citizenship",
+  license: "Driving licence",
+  driving_license: "Driving licence",
+  bluebook: "Bluebook (vehicle paper)",
+  insurance: "Vehicle insurance",
+  vehicle_photo: "Photo of the vehicle",
+  profile_photo: "Photo of the driver",
+  selfie: "Photo of the driver",
 };

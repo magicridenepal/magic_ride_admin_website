@@ -1,54 +1,77 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Wallet } from "lucide-react";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { useClientValue } from "@/lib/hooks";
 import { toast } from "sonner";
 import { api, request, type AnyRecord } from "@/lib/api";
-import { formatValue } from "@/components/ui/details";
-import { humanize, integer, isMoneyKey, money, todayISO } from "@/lib/format";
+import { dateOnly, integer, money, num, pick, str, todayISO } from "@/lib/format";
 import { RIDE_STATUSES } from "@/lib/mappers";
-import { findRows, findTotals, labelFor, toRevenuePoints } from "@/lib/reports";
+import { moneyPerDay, readRevenue, type MoneyRow } from "@/lib/reports";
 import { BarChart } from "@/components/ui/bar-chart";
-import { EmptyState, ErrorState, PageHeader, StatCard } from "@/components/ui/feedback";
-import { Button, Card, CardHeader, Input, Select } from "@/components/ui/primitives";
+import { Tabs } from "@/components/ui/details";
+import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
+import { Button, Card, CardHeader, cx, Input, Select, statusLabel } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 
 const PRESETS = [
-  { label: "Today", days: 0 },
-  { label: "7 days", days: 6 },
-  { label: "30 days", days: 29 },
-  { label: "90 days", days: 89 },
+  { value: "0", label: "Today" },
+  { value: "6", label: "7 days" },
+  { value: "29", label: "30 days" },
+  { value: "89", label: "90 days" },
 ];
 
-function GenericTable({ rows }: { rows: AnyRecord[] }) {
-  const cols = Array.from(
-    rows.slice(0, 50).reduce((set, r) => {
-      Object.entries(r).forEach(([k, v]) => (v === null || typeof v !== "object") && set.add(k));
-      return set;
-    }, new Set<string>()),
-  ).slice(0, 10);
+const rs = (v: number) => money(v, { decimals: false });
+
+interface Col<T> {
+  header: string;
+  cell: (row: T) => string;
+}
+
+/** First column is the label, the rest are numbers lined up on the right. */
+function NumberTable<T>({ rows, columns, className }: { rows: T[]; columns: Col<T>[]; className?: string }) {
   return (
-    <div className="scroll-thin max-h-[480px] overflow-auto">
-      <table className="w-full min-w-[720px] text-sm">
+    <div className={cx("scroll-thin overflow-auto", className)}>
+      <table className="tabular w-full text-sm">
         <thead className="sticky top-0 bg-surface-2">
-          <tr className="text-left text-[11px] uppercase tracking-wide text-subtle">
-            {cols.map((c) => (
-              <th key={c} className="whitespace-nowrap px-4 py-2.5 font-semibold">{humanize(c)}</th>
+          <tr className="text-[13px] text-muted">
+            {columns.map((c, i) => (
+              <th key={c.header} className={cx("whitespace-nowrap px-3 py-2 sm:px-5 font-medium", i ? "text-right" : "text-left")}>
+                {c.header}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="tabular border-b border-border last:border-0">
-              {cols.map((c) => (
-                <td key={c} className="whitespace-nowrap px-4 py-2.5">{formatValue(c, r[c])}</td>
+          {rows.map((r, n) => (
+            <tr key={n} className="border-t border-border">
+              {columns.map((c, i) => (
+                <td key={c.header} className={cx("whitespace-nowrap px-3 py-2 sm:px-5", i ? "text-right" : "text-left")}>
+                  {c.cell(r)}
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+const moneyColumns = (first: Col<MoneyRow>): Col<MoneyRow>[] => [
+  first,
+  { header: "Rides", cell: (r) => integer(r.rides) },
+  { header: "Riders paid", cell: (r) => rs(r.gross) },
+  { header: "Our share", cell: (r) => rs(r.share) },
+];
+
+function Figure({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="bg-surface px-5 py-4">
+      <p className="text-[13px] text-muted">{label}</p>
+      <p className="tabular mt-0.5 text-2xl font-semibold leading-8">{value}</p>
+      <p className="mt-0.5 text-xs text-muted">{note}</p>
     </div>
   );
 }
@@ -59,21 +82,20 @@ export function ReportsView() {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const from = range?.from ?? (today ? todayISO(-29) : "");
   const to = range?.to ?? today;
-  const setFrom = (v: string) => setRange({ from: v, to });
-  const setTo = (v: string) => setRange({ from, to: v });
   const ready = Boolean(from && to);
+  const preset = today ? PRESETS.find((p) => to === today && from === todayISO(-Number(p.value)))?.value : undefined;
   const [status, setStatus] = useState("");
   const [downloading, setDownloading] = useState(false);
 
   const revenue = useQuery({
     queryKey: ["report-revenue", from, to],
     enabled: ready,
-    queryFn: async () => (await api.get("reports/revenue", { from, to })).data,
+    queryFn: async () => readRevenue((await api.get("reports/revenue", { from, to })).data),
   });
   const rides = useQuery({
-    queryKey: ["report-rides", from, to, status],
+    queryKey: ["report-rides", from, to],
     enabled: ready,
-    queryFn: async () => (await api.get("reports/rides", { from, to, status, format: "json" })).data,
+    queryFn: async () => (await api.get<AnyRecord>("reports/rides", { from, to, format: "json" })).data,
   });
 
   async function downloadCsv() {
@@ -87,127 +109,135 @@ export function ReportsView() {
       a.download = `magic-ride-rides_${from}_${to}${status ? `_${status}` : ""}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("CSV downloaded");
+      toast.success("File downloaded");
     } catch (e) {
-      toast.error("Export failed", { description: (e as Error).message });
+      toast.error("Couldn't download the file", { description: (e as Error).message });
     } finally {
       setDownloading(false);
     }
   }
 
-  const revRows = findRows(revenue.data);
-  const { points, primaryKey, secondaryKey } = toRevenuePoints(revRows);
-  const revTotals = findTotals(revenue.data);
-  const rideRows = findRows(rides.data);
-  const rideTotals = findTotals(rides.data);
+  const rev = revenue.data;
+  const points = rev ? moneyPerDay(rev.byDay, from, to) : [];
+  const totalRides = num(rides.data, "total") ?? 0;
+  const byStatus = Object.entries(pick<Record<string, number>>(rides.data, "byStatus") ?? {}).sort((a, b) => b[1] - a[1]);
+  const ridesByDay = pick<AnyRecord[]>(rides.data, "byDay") ?? [];
 
   return (
     <>
-      <PageHeader
-        title="Reports"
-        description="Revenue and ride analytics for any period. Export ride-level data as CSV for finance."
-        actions={
-          <Button variant="primary" icon={<Download className="size-4" />} loading={downloading} onClick={downloadCsv}>
-            Export rides CSV
-          </Button>
-        }
-      />
+      <PageHeader title="Reports" description="Money and rides for the dates you choose." />
 
-      <Card className="mb-6 flex flex-wrap items-center gap-3 p-4">
-        <div className="flex gap-1 rounded-lg bg-surface-2 p-1">
-          {PRESETS.map((p) => {
-            const f = today ? todayISO(-p.days) : "";
-            const active = Boolean(today) && from === f && to === today;
-            return (
-              <button
-                key={p.label}
-                onClick={() => {
-                  setRange({ from: todayISO(-p.days), to: todayISO() });
-                }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium ${active ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg"}`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Tabs
+          value={preset ?? ""}
+          onChange={(v) => setRange({ from: todayISO(-Number(v)), to: todayISO() })}
+          options={PRESETS}
+        />
         <div className="flex items-center gap-2">
-          <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="w-40" aria-label="From" />
-          <span className="text-xs text-subtle">to</span>
-          <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="w-40" aria-label="To" />
+          <Input type="date" value={from} max={to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} className="w-36" aria-label="From date" />
+          <span className="text-[13px] text-muted">to</span>
+          <Input type="date" value={to} min={from} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} className="w-36" aria-label="To date" />
         </div>
-        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-44" aria-label="Ride status">
-          <option value="">All ride statuses</option>
-          {RIDE_STATUSES.map((s) => (
-            <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-          ))}
-        </Select>
-      </Card>
-
-      {/* Revenue */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {revenue.isPending
-          ? [0, 1, 2, 3].map((i) => <StatCard key={i} label="…" value="" loading />)
-          : revTotals.slice(0, 4).map(([k, v]) => (
-              <StatCard
-                key={k}
-                label={humanize(k)}
-                value={isMoneyKey(k) ? money(v, { decimals: false }) : integer(v)}
-                icon={<Wallet className="size-4" />}
-                tone={/commission|net|platform/i.test(k) ? "success" : "primary"}
-              />
-            ))}
       </div>
 
-      <Card className="mb-6">
-        <CardHeader title="Revenue by day" description={`${labelFor(primaryKey)}${secondaryKey ? ` with ${labelFor(secondaryKey).toLowerCase()}` : ""}`} />
-        <div className="p-5">
-          {revenue.error ? (
-            <ErrorState error={revenue.error} onRetry={() => revenue.refetch()} />
-          ) : revenue.isPending ? (
-            <LogoLoader label="Loading chart…" className="h-[260px]" />
-          ) : points.length ? (
-            <BarChart data={points} height={260} format={(v) => money(v, { decimals: false })} primaryLabel={labelFor(primaryKey)} secondaryLabel={labelFor(secondaryKey)} />
-          ) : (
-            <EmptyState title="No revenue recorded in this period" />
-          )}
-        </div>
-        {revRows.length > 0 && (
-          <div className="border-t border-border">
-            <GenericTable rows={revRows} />
+      {revenue.error ? (
+        <Card className="mb-6">
+          <ErrorState error={revenue.error} onRetry={() => revenue.refetch()} />
+        </Card>
+      ) : !rev ? (
+        <Card className="mb-6">
+          <LogoLoader label="Loading money report…" className="h-[400px]" />
+        </Card>
+      ) : (
+        <>
+          <div className="mb-6 overflow-hidden rounded-lg border border-border bg-border">
+            <div className="grid gap-px sm:grid-cols-2 xl:grid-cols-4">
+              <Figure label="Riders paid" value={rs(rev.gross)} note="Full price of all completed rides" />
+              <Figure label="Magic Ride's share" value={rs(rev.share)} note="What we earn from those rides" />
+              <Figure label="Completed rides" value={integer(rev.rides)} note={rev.rides ? `${rs(rev.gross / rev.rides)} per ride on average` : "No rides in these dates"} />
+              <Figure label="Drivers owe us now" value={rs(rev.owed)} note="Our share of cash rides, not paid to us yet" />
+            </div>
           </div>
-        )}
-      </Card>
 
-      {/* Rides */}
-      <Card>
+          <Card className="mb-6 overflow-hidden">
+            <CardHeader title="Fares per day" />
+            {points.length ? (
+              <>
+                <div className="p-5">
+                  <BarChart data={points} height={240} unit={100} format={rs} primaryLabel="Riders paid" secondaryLabel="Magic Ride's share" />
+                </div>
+                <div className="grid border-t border-border lg:grid-cols-2 lg:divide-x lg:divide-border">
+                  <NumberTable
+                    className="max-h-80"
+                    rows={[...rev.byDay].reverse()}
+                    columns={moneyColumns({ header: "Day", cell: (r) => dateOnly(r.key) })}
+                  />
+                  <NumberTable
+                    className="border-t border-border lg:border-t-0"
+                    rows={rev.byVehicle}
+                    columns={moneyColumns({ header: "Vehicle", cell: (r) => r.key.charAt(0).toUpperCase() + r.key.slice(1) })}
+                  />
+                </div>
+              </>
+            ) : (
+              <EmptyState title="No completed rides in these dates" description="Choose other dates above." />
+            )}
+          </Card>
+        </>
+      )}
+
+      <Card className="overflow-hidden">
         <CardHeader
-          title="Rides report"
-          description={rideRows.length ? `${rideRows.length.toLocaleString()} rows` : undefined}
+          title="How rides ended"
+          description={rides.data ? `${integer(totalRides)} rides were booked in these dates` : undefined}
           actions={
-            <Button size="sm" icon={<FileSpreadsheet className="size-3.5" />} loading={downloading} onClick={downloadCsv}>
-              CSV
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-48" aria-label="Which rides to download">
+                <option value="">All rides</option>
+                {RIDE_STATUSES.map((s) => (
+                  <option key={s} value={s}>{`Only: ${statusLabel(s)}`}</option>
+                ))}
+              </Select>
+              <Button icon={<Download className="size-4" />} loading={downloading} disabled={!ready} onClick={downloadCsv}>
+                Download for Excel
+              </Button>
+            </div>
           }
         />
-        {rideTotals.length > 0 && (
-          <div className="flex flex-wrap gap-8 border-b border-border px-5 py-4">
-            {rideTotals.map(([k, v]) => (
-              <div key={k}>
-                <p className="text-xs text-muted">{humanize(k)}</p>
-                <p className="tabular text-lg font-semibold">{isMoneyKey(k) ? money(v) : integer(v)}</p>
-              </div>
-            ))}
-          </div>
-        )}
         {rides.error ? (
           <ErrorState error={rides.error} onRetry={() => rides.refetch()} />
-        ) : rides.isPending ? (
+        ) : !rides.data ? (
           <LogoLoader label="Loading…" />
-        ) : rideRows.length ? (
-          <GenericTable rows={rideRows} />
+        ) : totalRides ? (
+          <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-border">
+            <ul className="space-y-3.5 p-5">
+              {byStatus.map(([key, count]) => (
+                <li key={key}>
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span>{statusLabel(key)}</span>
+                    <span className="tabular">
+                      <span className="font-medium">{integer(count)}</span>
+                      <span className="ml-2 inline-block w-9 text-right text-muted">{Math.round((count / totalRides) * 100)}%</span>
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-sm bg-surface-2">
+                    <div className="h-full rounded-sm bg-chart" style={{ width: `${(count / totalRides) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <NumberTable
+              className="max-h-80 border-t border-border lg:border-t-0"
+              rows={[...ridesByDay].reverse()}
+              columns={[
+                { header: "Day", cell: (r) => dateOnly(str(r, "day")) },
+                { header: "Booked", cell: (r) => integer(num(r, "requested")) },
+                { header: "Completed", cell: (r) => integer(num(r, "completed")) },
+              ]}
+            />
+          </div>
         ) : (
-          <EmptyState title="No rides in this period" />
+          <EmptyState title="No rides in these dates" description="Choose other dates above." />
         )}
       </Card>
     </>

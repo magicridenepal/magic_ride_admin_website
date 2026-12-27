@@ -9,60 +9,88 @@ export interface ChartPoint {
   secondary?: number;
 }
 
+/** Rounds the top of the scale up to an easy number (1, 2, 2.5 or 5 times a power of ten). */
+function niceMax(max: number, unit: number): number {
+  const v = Math.max(max / unit, 4);
+  const step = v / 4;
+  const pow = 10 ** Math.floor(Math.log10(step));
+  const nice = [1, 2, 2.5, 5, 10].find((n) => n * pow >= step)! * pow;
+  return nice * 4 * unit;
+}
+
 /**
- * Minimal, dependency-free bar chart with hover tooltip.
- * `secondary` renders as an inner darker bar (e.g. commission within gross revenue).
+ * Small bar chart. `secondary` is a part of `value` (our share of the fare) and is drawn as the
+ * darker bottom of the same bar. `unit` is the size of 1 on the scale (100 for paisa).
  */
 export function BarChart({
   data,
   format = (v) => v.toLocaleString("en-IN"),
   height = 220,
+  unit = 1,
   primaryLabel = "Value",
   secondaryLabel,
 }: {
   data: ChartPoint[];
   format?: (v: number) => string;
   height?: number;
+  unit?: number;
   primaryLabel?: string;
   secondaryLabel?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.secondary ?? 0)));
+  const max = niceMax(Math.max(0, ...data.map((d) => d.value)), unit);
   const ticks = [1, 0.75, 0.5, 0.25, 0];
-  const labelEvery = Math.max(1, Math.ceil(data.length / 8));
-  const hovered = hover !== null ? data[hover] : null;
+  const labelEvery = Math.max(1, Math.ceil(data.length / (data.length > 7 ? 6 : 7)));
+  const hovered = hover !== null ? data[hover] : undefined;
+  const gap = data.length > 45 ? "gap-px" : "gap-[3px]";
 
   return (
-    <div className="relative">
+    <div>
+      <div className="mb-4 flex min-h-5 flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[2px] bg-chart" />
+          {primaryLabel}
+          {hovered && <span className="tabular font-semibold text-fg">{format(hovered.value)}</span>}
+        </span>
+        {secondaryLabel && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[2px] bg-chart-part" />
+            {secondaryLabel}
+            {hovered && <span className="tabular font-semibold text-fg">{format(hovered.secondary ?? 0)}</span>}
+          </span>
+        )}
+        <span className="ml-auto">{hovered ? <span className="font-medium text-fg">{hovered.label}</span> : null}</span>
+      </div>
       <div className="flex gap-3" style={{ height }}>
-        <div className="tabular flex flex-col justify-between pb-6 text-right text-[10px] text-subtle">
+        <div className="tabular flex flex-col justify-between pb-6 text-right text-xs leading-none text-subtle">
           {ticks.map((t) => (
-            <span key={t}>{format(Math.round(max * t))}</span>
+            <span key={t}>{format(max * t)}</span>
           ))}
         </div>
-        <div className="relative flex-1">
-          <div className="absolute inset-0 bottom-6 flex flex-col justify-between">
+        <div className="relative min-w-0 flex-1">
+          <div className="absolute inset-0 bottom-6 flex flex-col justify-between py-[5px]">
             {ticks.map((t) => (
-              <div key={t} className="border-t border-dashed border-border" />
+              <div key={t} className={cx("border-t", t === 0 ? "border-border-strong" : "border-border")} />
             ))}
           </div>
-          <div className="absolute inset-0 bottom-6 flex items-end gap-[3px]" onMouseLeave={() => setHover(null)}>
+          <div className={cx("absolute inset-x-0 bottom-[29px] top-[5px] flex items-end", gap)} onMouseLeave={() => setHover(null)}>
             {data.map((d, i) => (
               <div
                 key={`${d.label}-${i}`}
-                className="group relative flex h-full flex-1 items-end"
+                className="flex h-full min-w-0 flex-1 items-end justify-center"
                 onMouseEnter={() => setHover(i)}
+                title={`${d.label}: ${format(d.value)}`}
               >
                 <div
                   className={cx(
-                    "relative w-full rounded-t-[3px] bg-primary/70 transition-colors",
-                    hover === i ? "bg-primary" : "",
+                    "relative w-full max-w-9 overflow-hidden rounded-t-[2px] bg-chart transition-opacity",
+                    hover !== null && hover !== i && "opacity-50",
                   )}
                   style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 2 : 0 }}
                 >
-                  {d.secondary !== undefined && d.value > 0 && (
+                  {!!d.secondary && d.value > 0 && (
                     <div
-                      className="absolute inset-x-0 bottom-0 rounded-t-[2px] bg-[#2b1fb0]/80 dark:bg-[#c6c0ff]/70"
+                      className="absolute inset-x-0 bottom-0 bg-chart-part"
                       style={{ height: `${Math.min(100, (d.secondary / d.value) * 100)}%` }}
                     />
                   )}
@@ -70,30 +98,26 @@ export function BarChart({
               </div>
             ))}
           </div>
-          <div className="absolute inset-x-0 bottom-0 flex h-5 gap-[3px]">
+          <div className={cx("absolute inset-x-0 bottom-0 flex h-4", gap)}>
             {data.map((d, i) => (
-              <div key={i} className="flex-1 truncate text-center text-[10px] text-subtle">
-                {i % labelEvery === 0 ? d.label : ""}
+              <div key={i} className="relative min-w-0 flex-1">
+                {i % labelEvery === 0 && (
+                  <span
+                    className={cx(
+                      "absolute whitespace-nowrap text-xs leading-4 text-subtle",
+                      // Phones only have room for every second date
+                      data.length > 7 && (i / labelEvery) % 2 === 1 && "max-sm:hidden",
+                      i === 0 && data.length > 7 ? "left-0" : "left-1/2 -translate-x-1/2",
+                    )}
+                  >
+                    {d.label}
+                  </span>
+                )}
               </div>
             ))}
           </div>
         </div>
       </div>
-      {hovered && (
-        <div className="pointer-events-none absolute right-0 top-0 rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-pop">
-          <p className="mb-1 font-medium text-fg">{hovered.label}</p>
-          <p className="tabular text-muted">
-            <span className="mr-1.5 inline-block size-2 rounded-sm bg-primary/70" />
-            {primaryLabel}: <span className="font-medium text-fg">{format(hovered.value)}</span>
-          </p>
-          {hovered.secondary !== undefined && (
-            <p className="tabular text-muted">
-              <span className="mr-1.5 inline-block size-2 rounded-sm bg-[#2b1fb0]/80 dark:bg-[#c6c0ff]/70" />
-              {secondaryLabel}: <span className="font-medium text-fg">{format(hovered.secondary)}</span>
-            </p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

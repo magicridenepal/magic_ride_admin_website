@@ -8,7 +8,7 @@ import logo from "@/public/magic-ride-logo.png";
 export function BrandLogo({ size = 32, className }: { size?: number; className?: string }) {
   return (
     <span
-      className={["flex shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-black/5 shadow-sm", className]
+      className={["flex shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-black/5", className]
         .filter(Boolean)
         .join(" ")}
       style={{ width: size, height: size }}

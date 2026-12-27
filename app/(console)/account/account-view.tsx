@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, logout, type AnyRecord } from "@/lib/api";
 import { dateTime, str } from "@/lib/format";
-import { ROLE_LABELS, useAdminMe } from "@/lib/hooks";
+import { ROLE_LABELS, useAdminMe, useClientValue } from "@/lib/hooks";
 import { CopyButton, KeyValue } from "@/components/ui/details";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input } from "@/components/ui/primitives";
@@ -26,17 +26,17 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
       setSecret(str(data, "secret", "base32", "totpSecret") ?? null);
       setUri(str(data, "otpauthUrl", "otpauthUri", "otpauth_url", "provisioningUri", "uri", "url") ?? null);
     },
-    onError: (e: Error) => toast.error("Couldn't start 2FA setup", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't start setting up the code", { description: e.message }),
   });
 
   const enable = useMutation({
     mutationFn: () => api.post("auth/totp/enable", { code }),
     onSuccess: () => {
-      toast.success("Two-factor authentication enabled", { description: "You'll need a code from your app at every sign-in." });
+      toast.success("2-step sign-in is now on", { description: "From now on you'll type a 6-digit code from your phone each time you sign in." });
       qc.invalidateQueries({ queryKey: ["admin-me"] });
       onDone();
     },
-    onError: (e: Error) => toast.error("Code not accepted", { description: e.message }),
+    onError: (e: Error) => toast.error("That code didn't work", { description: e.message }),
   });
 
   useEffect(() => {
@@ -48,7 +48,7 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
   if (!secret && !uri) {
     return (
       <Button variant="primary" icon={<Smartphone className="size-4" />} loading={setup.isPending} onClick={() => setup.mutate()}>
-        Set up authenticator app
+        Turn on 2-step sign-in
       </Button>
     );
   }
@@ -58,7 +58,7 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
       <div className="flex flex-col items-center gap-2">
         {qr ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt="2FA QR code" width={180} height={180} className="rounded-lg border border-border bg-white p-2" />
+          <img src={qr} alt="Square code to scan with your phone" width={180} height={180} className="rounded-lg border border-border bg-white p-2" />
         ) : (
           <div className="flex size-[180px] items-center justify-center rounded-lg border border-border text-primary">
             <LogoSpinner size={44} label="Loading QR code" />
@@ -67,9 +67,9 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
       </div>
       <div className="space-y-4">
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
-          <li>Open Google Authenticator, 1Password, Authy or similar.</li>
-          <li>Scan the QR code, or enter the secret key manually.</li>
-          <li>Enter the 6-digit code shown in the app to confirm.</li>
+          <li>Install a code app on your phone, for example Google Authenticator.</li>
+          <li>In the app, scan this square code. If you can&apos;t scan it, type the key shown below it.</li>
+          <li>Type the 6-digit code the app shows, then press the button.</li>
         </ol>
         {secret && (
           <div className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm">
@@ -78,7 +78,7 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
           </div>
         )}
         <div className="flex items-end gap-2">
-          <Field label="Verification code" className="w-44">
+          <Field label="6-digit code" className="w-44">
             <Input
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -90,7 +90,7 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
             />
           </Field>
           <Button variant="primary" disabled={code.length < 6} loading={enable.isPending} onClick={() => enable.mutate()}>
-            Verify & enable
+            Check code and turn on
           </Button>
         </div>
       </div>
@@ -100,6 +100,7 @@ function TotpSetup({ onDone }: { onDone: () => void }) {
 
 export function AccountView() {
   const me = useAdminMe();
+  const mounted = useClientValue(() => true, false);
   const [settingUp, setSettingUp] = useState(false);
 
   if (me.error)
@@ -109,11 +110,12 @@ export function AccountView() {
       </Card>
     );
 
-  const p = me.data;
+  // The sidebar may already have loaded the profile when this part hydrates; the server never has it.
+  const p = mounted ? me.data : undefined;
   return (
     <>
-      <PageHeader title="Account & security" description="Your staff profile and sign-in protection." />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <PageHeader title="My account" description="Your details, and extra protection for your sign-in." />
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card className="p-6">
           {!p ? (
             <LogoLoader label="" size={40} className="py-8" />
@@ -135,15 +137,15 @@ export function AccountView() {
             <CardHeader
               title={
                 <span className="flex items-center gap-2">
-                  <KeyRound className="size-4 text-primary" /> Two-factor authentication
+                  <KeyRound className="size-4 text-primary" /> 2-step sign-in
                 </span>
               }
-              description="Protect your account with a time-based code from an authenticator app."
+              description="After your password, you also type a 6-digit code from your phone. Even if someone learns your password, they can't sign in."
               actions={
                 p?.totpEnabled === true ? (
-                  <Badge tone="success" dot>Enabled</Badge>
+                  <Badge tone="success" dot>On</Badge>
                 ) : p?.totpEnabled === false ? (
-                  <Badge tone="warning" dot>Not enabled</Badge>
+                  <Badge tone="warning" dot>Off</Badge>
                 ) : null
               }
             />
@@ -151,7 +153,7 @@ export function AccountView() {
               {p?.totpEnabled ? (
                 <div className="flex items-start gap-3 rounded-lg bg-success-soft p-4 text-sm text-success">
                   <ShieldCheck className="mt-0.5 size-5 shrink-0" />
-                  <p>Your account is protected. You&apos;ll be asked for a code from your authenticator app each time you sign in.</p>
+                  <p>2-step sign-in is on. Each time you sign in, you&apos;ll type the 6-digit code from your phone.</p>
                 </div>
               ) : settingUp ? (
                 <TotpSetup onDone={() => setSettingUp(false)} />
@@ -160,12 +162,12 @@ export function AccountView() {
                   <div className="flex items-start gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning">
                     <ShieldAlert className="mt-0.5 size-5 shrink-0" />
                     <p>
-                      Admin accounts can approve drivers, change pricing and view personal data. Enabling 2FA is strongly
-                      recommended.
+                      Staff accounts can approve drivers, change prices and see people&apos;s phone numbers. Please turn on
+                      2-step sign-in so nobody else can use your account.
                     </p>
                   </div>
                   <Button variant="primary" icon={<Smartphone className="size-4" />} onClick={() => setSettingUp(true)}>
-                    Enable 2FA
+                    Turn on 2-step sign-in
                   </Button>
                 </div>
               )}
@@ -173,16 +175,15 @@ export function AccountView() {
           </Card>
 
           <Card>
-            <CardHeader title="Profile details" />
+            <CardHeader title="My details" />
             <div className="p-5">
               {p ? (
                 <KeyValue
                   items={[
-                    ["Staff ID", <span key="id" className="font-mono text-xs">{p.id ?? "—"}</span>],
+                                        ["Name", p.fullName ?? "—"],
                     ["Email", p.email ?? "—"],
                     ["Role", p.role ? ROLE_LABELS[p.role] ?? p.role : "—"],
-                    ["Last login", dateTime(str(p.raw, "lastLoginAt"))],
-                    ["Member since", dateTime(str(p.raw, "createdAt"))],
+                    ...(str(p.raw, "lastLoginAt") ? [["Last signed in", dateTime(str(p.raw, "lastLoginAt"))] as [string, string]] : []),
                   ]}
                 />
               ) : (

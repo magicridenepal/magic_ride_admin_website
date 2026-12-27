@@ -63,7 +63,7 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
   },
   max_per_km_paisa: {
     label: "Highest price per km",
-    help: "Government limit per km for each vehicle. Prices above this can't be saved on the Pricing page. Leave empty for no limit.",
+    help: "Government limit per km for each vehicle. Prices above this can't be saved on the Prices page. Leave empty for no limit.",
     rupees: true,
     parts: { bike: "Bike", car: "Car" },
     partUnit: "Rs per km",

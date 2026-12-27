@@ -38,7 +38,7 @@ export function Modal({
         if (e.target === ref.current) onClose();
       }}
       className={cx(
-        "m-auto w-[calc(100%-2rem)] rounded-2xl border border-border bg-surface p-0 text-fg shadow-pop backdrop:bg-black/45 backdrop:backdrop-blur-[2px]",
+        "m-auto w-[calc(100%-2rem)] rounded-lg border border-border bg-surface p-0 text-fg shadow-pop backdrop:bg-black/40",
         size === "sm" && "max-w-md",
         size === "md" && "max-w-lg",
         size === "lg" && "max-w-3xl",
@@ -48,7 +48,7 @@ export function Modal({
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
             <div>
-              <h2 className="text-base font-semibold">{title}</h2>
+              <h2 className="text-[17px] font-semibold">{title}</h2>
               {description && <p className="mt-1 text-sm text-muted">{description}</p>}
             </div>
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -57,7 +57,7 @@ export function Modal({
           </div>
           <div className="scroll-thin overflow-y-auto px-6 py-5">{children}</div>
           {footer && (
-            <div className="flex justify-end gap-2 border-t border-border bg-surface-2/50 px-6 py-3.5">
+            <div className="flex justify-end gap-2 border-t border-border bg-surface-2/40 px-6 py-3">
               {footer}
             </div>
           )}

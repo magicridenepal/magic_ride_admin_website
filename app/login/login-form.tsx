@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useClientValue } from "@/lib/hooks";
 import { BrandLogo } from "@/components/brand-logo";
@@ -21,7 +21,7 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const expired = useClientValue(() => new URLSearchParams(window.location.search).has("expired"), false);
-  const notice = expired ? "Your session expired. Please sign in again." : null;
+  const notice = expired ? "You were signed out because you were away for a while. Please sign in again." : null;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -41,41 +41,43 @@ export function LoginForm() {
           .map((d: { field?: string; issue?: string }) => (d?.issue ? `${d.field ? `${d.field}: ` : ""}${d.issue}` : ""))
           .filter(Boolean)
           .join("; ");
-        const message: string = detailText || payload?.error?.message || "Sign in failed.";
+        const message: string = detailText || payload?.error?.message || "We couldn't sign you in. Check your email and password.";
         if (/TOTP|MFA|2FA|OTP_REQUIRED|CODE_REQUIRED/i.test(code)) setShowTotp(true);
-        setError(res.status === 429 ? "Too many attempts. Please wait a minute and try again." : message);
+        setError(res.status === 429 ? "Too many tries. Please wait one minute, then try again." : message);
         return;
       }
       window.location.href = safeNext(new URLSearchParams(window.location.search).get("next"));
     } catch {
-      setError("Network error. Please check your connection.");
+      setError("We couldn't reach the server. Check your internet and try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="mb-8">
-        <BrandLogo size={44} className="mb-6 lg:hidden" />
-        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-1.5 text-sm text-muted">Use your Magic Ride staff account.</p>
+    <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 sm:p-8">
+      <div className="mb-6">
+        <div className="mb-5 flex items-center gap-2.5">
+          <BrandLogo size={32} />
+          <span className="font-semibold">Magic Ride</span>
+        </div>
+        <h1 className="text-xl font-semibold">Sign in to the staff panel</h1>
+        <p className="mt-1 text-sm text-muted">Use the email and password your manager gave you.</p>
       </div>
 
       {notice && !error && (
-        <div className="mb-4 rounded-lg border border-border bg-info-soft px-3.5 py-2.5 text-sm text-info">{notice}</div>
+        <div className="mb-4 rounded-md border border-border bg-info-soft px-3.5 py-2.5 text-sm text-info">{notice}</div>
       )}
       {error && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        <div className="mb-4 flex items-start gap-2 rounded-md bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           {error}
         </div>
       )}
 
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field label="Work email">
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+        <Field label="Email">
+          <div>
             <Input
               type="email"
               autoComplete="username"
@@ -83,14 +85,13 @@ export function LoginForm() {
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@magicride.com"
-              className="h-10 pl-9"
+              placeholder="name@magicride.com"
+              className="h-10"
             />
           </div>
         </Field>
         <Field label="Password">
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
             <Input
               type={showPw ? "text" : "password"}
               autoComplete="current-password"
@@ -98,8 +99,7 @@ export function LoginForm() {
               maxLength={200}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••"
-              className="h-10 px-9"
+              className="h-10 pr-10"
             />
             <button
               type="button"
@@ -113,9 +113,8 @@ export function LoginForm() {
         </Field>
 
         {showTotp ? (
-          <Field label="Authenticator code" hint="6-digit code from your authenticator app">
-            <div className="relative">
-              <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+          <Field label="6-digit code" hint="Open your code app (for example Google Authenticator) and type the code shown for Magic Ride.">
+            <div>
               <Input
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -123,7 +122,7 @@ export function LoginForm() {
                 value={totp}
                 onChange={(e) => setTotp(e.target.value.replace(/\D/g, ""))}
                 placeholder="123456"
-                className="h-10 pl-9 font-mono tracking-[0.3em]"
+                className="h-10 font-mono tracking-[0.3em]"
               />
             </div>
           </Field>
@@ -131,19 +130,19 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => setShowTotp(true)}
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-[13px] font-medium text-primary hover:underline"
           >
-            I have two-factor authentication enabled
+            I use a 6-digit code to sign in
           </button>
         )}
 
         <Button type="submit" variant="primary" loading={loading} className="h-10 w-full justify-center">
-          Sign in {!loading && <ArrowRight className="size-4" />}
+          Sign in
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-xs text-subtle">
-        Accounts are created by a super admin. Contact your administrator for access.
+      <p className="mt-6 border-t border-border pt-4 text-[13px] text-muted">
+        No account, or forgot your password? Ask your manager. Only the main admin can add or reset staff accounts.
       </p>
     </div>
   );

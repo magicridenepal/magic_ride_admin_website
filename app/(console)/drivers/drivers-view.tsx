@@ -11,7 +11,7 @@ import { CursorPager, DataTable, type Column } from "@/components/ui/data-table"
 import { PageHeader } from "@/components/ui/feedback";
 import { Badge, Card, Input, StatusBadge } from "@/components/ui/primitives";
 import { Tabs } from "@/components/ui/details";
-import { PersonCell, VehicleTag } from "@/components/entities";
+import { PersonCell } from "@/components/entities";
 
 export function DriversView() {
   const router = useRouter();
@@ -38,28 +38,13 @@ export function DriversView() {
     },
     { key: "city", header: "City", cell: (d) => driverMap.city(d) ?? <span className="text-subtle">—</span> },
     {
-      key: "vehicle",
-      header: "Vehicle",
-      cell: (d) => {
-        const v = driverMap.vehicles(d)[0];
-        return v ? (
-          <div className="leading-tight">
-            <VehicleTag type={String(v.vehicleType ?? "")} />
-            <p className="font-mono text-[11px] text-subtle">{String(v.plateNumber ?? "")}</p>
-          </div>
-        ) : (
-          <span className="text-xs text-subtle">None</span>
-        );
-      },
-    },
-    {
       key: "license",
-      header: "License",
+      header: "Licence no.",
       cell: (d) => (
         <div className="leading-tight">
           <p className="font-mono text-xs">{driverMap.license(d) ?? "—"}</p>
           {driverMap.licenseExpiry(d) && (
-            <p className="text-[11px] text-subtle">exp. {dateOnly(driverMap.licenseExpiry(d))}</p>
+            <p className="text-xs text-muted">valid until {dateOnly(driverMap.licenseExpiry(d))}</p>
           )}
         </div>
       ),
@@ -78,7 +63,7 @@ export function DriversView() {
     },
     {
       key: "online",
-      header: "Availability",
+      header: "Right now",
       cell: (d) =>
         driverMap.online(d) === undefined ? (
           <span className="text-subtle">—</span>
@@ -88,13 +73,13 @@ export function DriversView() {
           <Badge dot>Offline</Badge>
         ),
     },
-    { key: "kyc", header: "KYC", cell: (d) => <StatusBadge status={driverMap.kycStatus(d)} /> },
+    { key: "kyc", header: "Documents", cell: (d) => <StatusBadge status={driverMap.kycStatus(d)} /> },
     {
       key: "submitted",
-      header: "Updated",
+      header: "Signed up",
       cell: (d) => (
         <span className="whitespace-nowrap text-xs text-muted">
-          {relativeTime(driverMap.submittedAt(d) ?? driverMap.createdAt(d))}
+          {relativeTime(driverMap.createdAt(d))}
         </span>
       ),
     },
@@ -103,8 +88,8 @@ export function DriversView() {
   return (
     <>
       <PageHeader
-        title="Drivers & KYC"
-        description="Review driver applications, verify documents and manage the driver fleet."
+        title="Drivers"
+        description="Everyone who signed up to drive. Open a driver to check their documents and approve or reject them."
       />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
@@ -116,9 +101,9 @@ export function DriversView() {
               { value: "all", label: "All drivers" },
             ]}
           />
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-            <Input placeholder="Name, phone or plate…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+            <Input placeholder="Search by name, phone or number plate" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
           </div>
         </div>
         <DataTable

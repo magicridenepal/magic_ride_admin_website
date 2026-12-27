@@ -17,7 +17,7 @@ export function KeyValue({ items, columns = 2 }: { items: [string, ReactNode][];
     >
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-xs text-muted">{label}</dt>
+          <dt className="text-[13px] text-muted">{label}</dt>
           <dd className="mt-0.5 break-words text-sm font-medium text-fg">{value ?? "—"}</dd>
         </div>
       ))}
@@ -39,7 +39,7 @@ export function CopyButton({ value, className }: { value: string; className?: st
       }}
       className={cx("inline-flex text-subtle hover:text-fg", className)}
       aria-label="Copy"
-      title="Copy"
+      title="Copy to clipboard"
     >
       {done ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
     </button>
@@ -87,10 +87,11 @@ export function AutoFields({
   return <KeyValue items={items} columns={columns} />;
 }
 
-export function RawJson({ data, title = "Raw API response" }: { data: unknown; title?: string }) {
+/** All data the server sent, collapsed. Only useful for the tech team when something looks wrong. */
+export function RawJson({ data, title = "Technical details (for the tech team)" }: { data: unknown; title?: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-xl border border-dashed border-border">
+    <div className="rounded-lg border border-dashed border-border">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -118,15 +119,15 @@ export function Tabs<T extends string>({
   options: { value: T; label: ReactNode; count?: number }[];
 }) {
   return (
-    <div className="scroll-thin flex gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
+    <div className="scroll-thin flex gap-0.5 overflow-x-auto rounded-md border border-border bg-surface-2 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
           className={cx(
-            "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition",
-            value === o.value ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
+            "inline-flex items-center gap-1.5 whitespace-nowrap rounded px-3 py-1 text-[13px] font-medium transition",
+            value === o.value ? "bg-surface text-fg ring-1 ring-border" : "text-muted hover:text-fg",
           )}
         >
           {o.label}

@@ -255,7 +255,7 @@ function EditPricingModal({
             <MoneyInput value={p.platformFee} onChange={(v) => set("platformFee", Math.min(100_000, v))} />
           </Field>
 
-          <div className="col-span-2 rounded-xl border border-border p-4">
+          <div className="col-span-2 rounded-lg border border-border p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Different price for long trips</p>
@@ -335,7 +335,7 @@ function EditPricingModal({
             </Select>
           </Field>
         </div>
-        <div className="rounded-xl bg-surface-2 p-4 text-sm">
+        <div className="rounded-lg bg-surface-2 p-4 text-sm">
           <p className="mb-3 flex items-center gap-1.5 text-xs font-medium text-muted">
             <Calculator className="size-3.5" /> Example ride: 5 km, 15 min
           </p>
@@ -390,12 +390,12 @@ export function PricingView() {
   return (
     <>
       <PageHeader
-        title="Pricing"
+        title="Prices"
         description="What riders pay for each vehicle type. All amounts are in Nepalese rupees (Rs)."
         actions={
           <label className="flex items-center gap-2 text-sm text-muted">
-            <History className="size-4" /> Show history
-            <Switch checked={history} onChange={setHistory} label="Show history" />
+            <History className="size-4" /> Past changes
+            <Switch checked={history} onChange={setHistory} label="Show past price changes" />
           </label>
         }
       />
@@ -412,15 +412,13 @@ export function PricingView() {
               const p = readPricing(raw);
               const est = p ? estimate(p, km, min) : undefined;
               return (
-                <Card key={v}>
+                <Card key={v} className="overflow-hidden">
                   <CardHeader
                     title={
                       <span className="flex items-center gap-2 capitalize">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                          <VehicleIcon type={v} />
-                        </span>
+                        <VehicleIcon type={v} className="size-5 text-muted" />
                         {v}
-                        {p && p.surgeMultiplier > 1 && <Badge tone="warning">{p.surgeMultiplier}× surge</Badge>}
+                        {p && p.surgeMultiplier > 1 && <Badge tone="warning">{p.surgeMultiplier}× busy-time price</Badge>}
                       </span>
                     }
                     description={raw ? `Updated ${dateTime(str(raw, "updatedAt", "effectiveFrom", "createdAt"))}` : undefined}
@@ -431,22 +429,22 @@ export function PricingView() {
                     }
                   />
                   {q.isLoading ? (
-                    <LogoLoader label="Loading pricing…" />
+                    <LogoLoader label="Loading…" />
                   ) : p ? (
                     <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
                       {(
                         [
                           ["Starting price", money(p.baseFare)],
-                          ["Per km", p.distanceSlabs.length ? `${p.distanceSlabs.length} distance ranges` : money(p.perKm)],
+                          ["Per km", p.distanceSlabs.length ? "See below" : money(p.perKm)],
                           ["Per minute", money(p.perMinute)],
                           ["Lowest price", money(p.minimumFare)],
                           ["Cancellation", money(p.cancellationFee)],
                           [
                             "Magic Ride share",
-                            `${(p.commissionBps / 100).toFixed(1)}%${p.platformFee ? ` + ${money(p.platformFee)}` : ""}`,
+                            `${Number((p.commissionBps / 100).toFixed(2))}%${p.platformFee ? ` + ${money(p.platformFee)}` : ""}`,
                           ],
-                          ["Busy-time boost", `${p.surgeMultiplier}×`],
-                          ["Example fare", est ? money(est.total) : "—"],
+                          ["Busy-time price", p.surgeMultiplier > 1 ? `${p.surgeMultiplier} times normal` : "Normal"],
+                          [`Example: ${km} km, ${min} min`, est ? money(est.total) : "—"],
                         ] as const
                       ).map(([label, value]) => (
                         <div key={label} className="bg-surface px-4 py-3">
@@ -456,7 +454,7 @@ export function PricingView() {
                       ))}
                       {p.distanceSlabs.length > 0 && (
                         <div className="col-span-2 flex flex-wrap gap-x-5 gap-y-1 bg-surface px-4 py-3 sm:col-span-4">
-                          <p className="w-full text-[11px] text-muted">Long-trip prices</p>
+                          <p className="w-full text-[11px] text-muted">Price per km</p>
                           {slabSummary(p.distanceSlabs).map((s) => (
                             <p key={s.label} className="tabular text-sm">
                               <span className="text-muted">{s.label}</span> <span className="font-semibold">{s.rate}</span>
@@ -466,7 +464,7 @@ export function PricingView() {
                       )}
                     </div>
                   ) : (
-                    <EmptyState title="No prices set yet" description="Set prices before riders can book this vehicle type." action={<Button size="sm" variant="primary" onClick={() => setEditing(v)}>Configure</Button>} />
+                    <EmptyState title="No prices set yet" description="Set prices before riders can book this vehicle type." action={<Button size="sm" variant="primary" onClick={() => setEditing(v)}>Set prices</Button>} />
                   )}
                 </Card>
               );
@@ -486,7 +484,7 @@ export function PricingView() {
                 Duration
                 <NumberInput min={0} value={min} onValueChange={setMin} className="w-20" /> min
               </label>
-              <p className="text-xs text-subtle">The “Example fare” on each card shows what this ride would cost.</p>
+              <p className="text-xs text-subtle">The “Example” price on each card changes to match.</p>
             </div>
           </Card>
 
@@ -497,7 +495,7 @@ export function PricingView() {
                 <div className="scroll-thin overflow-x-auto">
                   <table className="w-full min-w-[720px] text-sm">
                     <thead>
-                      <tr className="border-b border-border bg-surface-2/60 text-left text-[11px] uppercase tracking-wide text-subtle">
+                      <tr className="border-b border-border bg-surface-2/60 text-left text-[13px] font-medium text-muted">
                         {["Vehicle", "Starting price", "Per km", "Per minute", "Lowest price", "Magic Ride share", "Busy-time boost", "Used from"].map((h) => (
                           <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>
                         ))}
@@ -527,7 +525,7 @@ export function PricingView() {
                   </table>
                 </div>
               ) : (
-                <EmptyState title="No history" />
+                <EmptyState title="No changes yet" />
               )}
             </Card>
           )}

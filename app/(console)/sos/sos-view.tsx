@@ -45,48 +45,46 @@ export function SosView() {
   const resolve = useMutation({
     mutationFn: () => api.post(`sos/${sosMap.id(resolving!)}/resolve`, { notes: notes.trim() }),
     onSuccess: () => {
-      toast.success("SOS resolved");
+      toast.success("Marked as solved");
       qc.invalidateQueries({ queryKey: ["list", "sos"] });
       qc.invalidateQueries({ queryKey: ["sos-open-count"] });
       qc.invalidateQueries({ queryKey: ["dash-sos"] });
       setResolving(null);
       setNotes("");
     },
-    onError: (e: Error) => toast.error("Couldn't resolve", { description: e.message }),
+    onError: (e: Error) => toast.error("Couldn't mark as solved", { description: e.message }),
   });
 
   return (
     <>
       <PageHeader
         title={
-          <span className="flex items-center gap-2.5">
-            <Siren className="size-6 text-danger" /> SOS alerts
-          </span>
+          "SOS alerts"
         }
-        description="Emergency alerts raised by passengers and drivers during trips. This page refreshes every 15 seconds."
+        description="When a rider or driver presses SOS in the app, it shows up here. Call them first, then write what you did. This page updates every 15 seconds."
         actions={
           <Tabs
             value={status}
             onChange={setStatus}
             options={[
-              { value: "open", label: "Open" },
-              { value: "resolved", label: "Resolved" },
+              { value: "open", label: "Needs action" },
+              { value: "resolved", label: "Solved" },
               { value: "all", label: "All" },
             ]}
           />
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <Card className="overflow-hidden">
           {list.error ? (
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           ) : list.isLoading ? (
-            <LogoLoader label="Loading SOS alerts…" />
+            <LogoLoader label="Loading…" />
           ) : items.length === 0 ? (
             <EmptyState
               title={status === "open" ? "No open alerts" : "No alerts"}
-              description={status === "open" ? "Everyone is riding safely right now." : undefined}
+              description={status === "open" ? "Nobody is asking for help right now." : undefined}
               icon={<CheckCircle2 className="size-5 text-success" />}
             />
           ) : (
@@ -105,27 +103,30 @@ export function SosView() {
                       <span
                         className={cx(
                           "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full",
-                          open ? "pulse-danger bg-danger-soft text-danger" : "bg-success-soft text-success",
+                          open ? "bg-danger-soft text-danger" : "bg-success-soft text-success",
                         )}
                       >
                         {open ? <Siren className="size-4" /> : <CheckCircle2 className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium">{sosMap.reporterName(s) ?? "Unknown reporter"}</p>
+                          <p className="font-medium">{sosMap.reporterName(s) ?? "A rider or driver"}</p>
                           {sosMap.reporterRole(s) && (
-                            <Badge className="capitalize">{sosMap.reporterRole(s)}</Badge>
+                            <Badge>{sosMap.reporterRole(s) === "driver" ? "Driver" : "Rider"}</Badge>
                           )}
                           <StatusBadge status={sosMap.status(s)} />
                         </div>
-                        <p className="mt-1 text-sm text-fg">{sosMap.note(s) ?? <span className="text-muted">No message</span>}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                        {sosMap.reporterPhone(s) && (
+                          <a
+                            href={`tel:${sosMap.reporterPhone(s)}`}
+                            className="tabular mt-1 inline-flex items-center gap-1.5 text-base font-medium text-primary hover:underline"
+                          >
+                            <Phone className="size-4" /> {sosMap.reporterPhone(s)}
+                          </a>
+                        )}
+                        {sosMap.note(s) && <p className="mt-1 text-sm text-fg">{sosMap.note(s)}</p>}
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
                           <span title={dateTime(sosMap.createdAt(s))}>{relativeTime(sosMap.createdAt(s))}</span>
-                          {sosMap.reporterPhone(s) && (
-                            <a href={`tel:${sosMap.reporterPhone(s)}`} className="inline-flex items-center gap-1 text-primary hover:underline">
-                              <Phone className="size-3" /> {sosMap.reporterPhone(s)}
-                            </a>
-                          )}
                           {sosMap.lat(s) !== undefined && (
                             <a
                               href={`https://www.google.com/maps?q=${sosMap.lat(s)},${sosMap.lng(s)}`}
@@ -133,25 +134,25 @@ export function SosView() {
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 hover:text-fg"
                             >
-                              <MapPin className="size-3" /> {sosMap.lat(s)!.toFixed(5)}, {sosMap.lng(s)!.toFixed(5)}
+                              <MapPin className="size-3.5" /> See place in Google Maps
                             </a>
                           )}
                           {sosMap.rideId(s) && (
                             <Link href={`/rides/${sosMap.rideId(s)}`} className="inline-flex items-center gap-1 hover:text-fg">
-                              <ExternalLink className="size-3" /> View ride
+                              <ExternalLink className="size-3.5" /> {sosMap.reporterPhone(s) ? "Open the ride" : "Open the ride to see who it is"}
                             </Link>
                           )}
                         </div>
                         {!open && sosMap.resolutionNotes(s) && (
                           <p className="mt-2 rounded-md bg-surface-2 px-3 py-2 text-xs text-muted">
-                            <span className="font-medium text-fg">Resolution: </span>
+                            <span className="font-medium text-fg">What was done: </span>
                             {sosMap.resolutionNotes(s)}
                           </p>
                         )}
                       </div>
                       {open && (
                         <Button size="sm" variant="primary" onClick={() => setResolving(s)}>
-                          Resolve
+                          Mark as solved
                         </Button>
                       )}
                     </div>
@@ -171,24 +172,24 @@ export function SosView() {
       <Modal
         open={Boolean(resolving)}
         onClose={() => { setResolving(null); setNotes(""); }}
-        title="Resolve SOS alert"
-        description="Document what happened and the action taken. This is kept for safety audits."
+        title="Mark SOS as solved"
+        description="Write what happened and what you did. This is kept as a safety record."
         footer={
           <>
             <Button onClick={() => { setResolving(null); setNotes(""); }}>Cancel</Button>
             <Button variant="primary" disabled={notes.trim().length < 3} loading={resolve.isPending} onClick={() => resolve.mutate()}>
-              Mark resolved
+              Save and mark solved
             </Button>
           </>
         }
       >
-        <Field label="Resolution notes" hint="Minimum 3 characters, up to 2000.">
+        <Field label="What did you do?" hint="A short note is fine.">
           <Textarea
             rows={5}
             maxLength={2000}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="e.g. Called passenger, confirmed safe. Driver warned about route deviation."
+            placeholder="For example: Called the rider, they are safe. Warned the driver."
           />
         </Field>
       </Modal>

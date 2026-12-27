@@ -4,6 +4,7 @@ import {
   API_PREFIX,
   DEFAULT_SESSION_SECONDS,
   TOKEN_COOKIE,
+  TOKEN_COOKIE_OPTIONS,
 } from "@/lib/server-config";
 
 type AnyRecord = Record<string, unknown>;
@@ -81,12 +82,6 @@ export async function POST(request: NextRequest) {
   // Strip tokens before returning anything to the browser.
   const admin = (data?.admin ?? data?.user ?? data?.staff ?? null) as AnyRecord | null;
   const response = NextResponse.json({ data: { admin }, meta: payload.meta ?? null });
-  response.cookies.set(TOKEN_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: extractTtl(data),
-  });
+  response.cookies.set(TOKEN_COOKIE, token, { ...TOKEN_COOKIE_OPTIONS, maxAge: extractTtl(data) });
   return response;
 }

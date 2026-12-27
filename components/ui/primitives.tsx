@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { User } from "lucide-react";
 import { LogoSpinner } from "./logo-spinner";
 import {
   forwardRef,
@@ -19,14 +20,14 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
 type ButtonSize = "sm" | "md" | "icon";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-fg hover:bg-primary-hover shadow-card",
-  secondary: "bg-surface text-fg border border-border hover:bg-surface-2 shadow-card",
+  primary: "bg-primary text-primary-fg hover:bg-primary-hover",
+  secondary: "bg-surface text-fg border border-border-strong/70 hover:bg-surface-2",
   ghost: "text-muted hover:text-fg hover:bg-surface-2",
-  danger: "bg-danger text-white hover:opacity-90 shadow-card",
-  success: "bg-success text-white hover:opacity-90 shadow-card",
+  danger: "bg-danger text-white hover:brightness-95",
+  success: "bg-success text-white hover:brightness-95",
 };
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
+  sm: "h-8 px-2.5 text-[13px] gap-1.5",
   md: "h-9 px-3.5 text-sm gap-2",
   icon: "h-8 w-8 justify-center",
 };
@@ -47,7 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={clsx(
-        "inline-flex shrink-0 items-center rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55",
+        "inline-flex shrink-0 items-center rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         buttonVariants[variant],
         buttonSizes[size],
         className,
@@ -63,24 +64,30 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 /* ----------------------------- Form fields ---------------------------- */
 
 const fieldBase =
-  "w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg placeholder:text-subtle shadow-card transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:opacity-60";
+  "rounded-md border border-border-strong/70 bg-surface px-3 text-sm text-fg placeholder:text-subtle transition focus:border-primary focus:outline-none focus:ring-3 focus:ring-[var(--ring)] disabled:opacity-60";
+
+/** Fields fill their container unless the caller sets a width or height. */
+function fieldSize(className: string | undefined, height?: string) {
+  const own = ` ${className ?? ""}`;
+  return clsx(!/\sw-/.test(own) && "w-full", height && !/\sh-/.test(own) && height);
+}
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...rest }, ref) {
-    return <input ref={ref} className={clsx(fieldBase, "h-9", className)} {...rest} />;
+    return <input ref={ref} className={clsx(fieldBase, fieldSize(className, "h-9"), className)} {...rest} />;
   },
 );
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...rest }, ref) {
-    return <textarea ref={ref} className={clsx(fieldBase, "min-h-24 py-2", className)} {...rest} />;
+    return <textarea ref={ref} className={clsx(fieldBase, fieldSize(className), "min-h-24 py-2", className)} {...rest} />;
   },
 );
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, children, ...rest }, ref) {
     return (
-      <select ref={ref} className={clsx(fieldBase, "h-9 cursor-pointer pr-8", className)} {...rest}>
+      <select ref={ref} className={clsx(fieldBase, fieldSize(className, "h-9"), "cursor-pointer", className)} {...rest}>
         {children}
       </select>
     );
@@ -102,7 +109,7 @@ export function Field({
 }) {
   return (
     <label className={clsx("flex flex-col gap-1.5", className)}>
-      <span className="text-xs font-medium text-muted">{label}</span>
+      <span className="text-[13px] font-medium text-fg">{label}</span>
       {children}
       {error ? (
         <span className="text-xs text-danger">{error}</span>
@@ -151,7 +158,7 @@ export function Switch({
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={clsx("rounded-xl border border-border bg-surface shadow-card", className)}>
+    <div className={clsx("rounded-lg border border-border bg-surface", className)}>
       {children}
     </div>
   );
@@ -171,13 +178,13 @@ export function CardHeader({
   return (
     <div
       className={clsx(
-        "flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4",
+        "flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5",
         className,
       )}
     >
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-fg">{title}</h3>
-        {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
+        <h3 className="text-[15px] font-semibold text-fg">{title}</h3>
+        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -211,7 +218,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-px text-xs font-medium",
         toneClasses[tone],
         className,
       )}
@@ -222,8 +229,60 @@ export function Badge({
   );
 }
 
+/**
+ * Plain words for status codes from the API, so staff never see codes like NO_DRIVER_FOUND.
+ * Matched case-insensitively; anything not listed is shown with underscores turned into spaces.
+ */
+export const STATUS_LABELS: Record<string, string> = {
+  requested: "Ride requested",
+  searching: "Looking for driver",
+  accepted: "Driver accepted",
+  driver_arriving: "Driver on the way",
+  arrived: "Driver at pickup",
+  in_progress: "On trip",
+  started: "On trip",
+  on_trip: "On trip",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  cancelled_by_passenger: "Cancelled by rider",
+  cancelled_by_driver: "Cancelled by driver",
+  no_driver_found: "No driver found",
+  no_driver: "No driver found",
+  expired: "Expired",
+  pending: "Waiting for check",
+  draft: "Not sent yet",
+  approved: "Approved",
+  rejected: "Rejected",
+  suspended: "Banned",
+  active: "Active",
+  blocked: "Blocked",
+  deleted: "Deleted",
+  disabled: "Turned off",
+  open: "Needs action",
+  in_review: "Being checked",
+  resolved: "Solved",
+  added: "Added",
+  dismissed: "Ignored",
+  online: "Online",
+  offline: "Offline",
+  paid: "Paid",
+  unpaid: "Not paid",
+  acknowledged: "Being handled",
+  collected: "Paid",
+  failed: "Failed",
+};
+
+export function statusLabel(status: string | undefined | null): string {
+  if (!status) return "";
+  const key = String(status).trim().toLowerCase();
+  const label = STATUS_LABELS[key] ?? key.replace(/[_-]+/g, " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 const STATUS_TONES: [RegExp, Tone][] = [
-  [/(complete|approved|active|verified|resolved|online|paid|success|enabled)/i, "success"],
+  [/unpaid/i, "warning"],
+  [/(no_driver|offline|inactive)/i, "neutral"],
+  [/(complete|approved|active|verified|resolved|online|paid|collected|success|enabled|added)/i, "success"],
   [/(pending|submitted|review|requested|searching|matching|waiting|draft|processing)/i, "warning"],
   [/(cancel|reject|block|suspend|fail|declin|expired|banned|open|sos|disabled)/i, "danger"],
   [/(progress|ongoing|started|arriv|accepted|assigned|enroute|en_route|on_trip|busy)/i, "info"],
@@ -237,10 +296,9 @@ export function toneFor(status: string | undefined): Tone {
 
 export function StatusBadge({ status }: { status: string | undefined | null }) {
   if (!status) return <span className="text-subtle">—</span>;
-  const label = String(status).replace(/[_-]+/g, " ");
   return (
-    <Badge tone={toneFor(String(status))} dot className="capitalize">
-      {label}
+    <Badge tone={toneFor(String(status))} dot>
+      {statusLabel(status)}
     </Badge>
   );
 }
@@ -254,11 +312,12 @@ export function Skeleton({ className }: { className?: string }) {
 /* ------------------------------- Avatar ------------------------------- */
 
 export function Avatar({ name, src, size = 32 }: { name?: string; src?: string; size?: number }) {
-  const letters = (name ?? "?")
+  // Only real letters: a phone number in place of a name shows the person icon instead of "+".
+  const letters = (name ?? "")
     .trim()
     .split(/\s+/)
-    .map((p) => p[0])
-    .filter(Boolean)
+    .map((p) => [...p][0])
+    .filter((c) => c && /\p{L}/u.test(c))
     .slice(0, 2)
     .join("")
     .toUpperCase();
@@ -274,10 +333,10 @@ export function Avatar({ name, src, size = 32 }: { name?: string; src?: string; 
     />
   ) : (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 font-semibold text-muted ring-1 ring-border"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
-      {letters || "?"}
+      {letters || <User style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={1.75} aria-hidden />}
     </span>
   );
 }

@@ -131,7 +131,7 @@ export function CommandSearch() {
       const handle = userMap.phone(u) ?? userMap.email(u) ?? q;
       out.push({
         key: `user:${id}`,
-        group: "Users",
+        group: "User accounts",
         href: `/users?q=${encodeURIComponent(handle)}`,
         node: (
           <span className="flex w-full items-center justify-between gap-3">
@@ -171,7 +171,7 @@ export function CommandSearch() {
         className="flex h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm text-subtle shadow-card transition-colors hover:border-border-strong hover:text-muted"
       >
         <Search className="size-4" />
-        <span className="flex-1 truncate text-left">Search drivers, users, phone…</span>
+        <span className="flex-1 truncate text-left">Search people, phone numbers or pages</span>
         <kbd className="hidden rounded border border-border bg-surface-2 px-1.5 py-px font-sans text-[10px] font-medium sm:inline">
           Ctrl K
         </kbd>
@@ -181,7 +181,7 @@ export function CommandSearch() {
         ref={dialogRef}
         onClose={close}
         onClick={(e) => e.target === dialogRef.current && close()}
-        className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-border bg-surface p-0 text-fg shadow-pop backdrop:bg-black/45 backdrop:backdrop-blur-[2px]"
+        className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-xl rounded-lg border border-border bg-surface p-0 text-fg shadow-pop backdrop:bg-black/45"
       >
         {open && (
           <div className="flex max-h-[70vh] flex-col">
@@ -203,7 +203,7 @@ export function CommandSearch() {
                     go(items[active]);
                   }
                 }}
-                placeholder="Name, phone, plate or page…"
+                placeholder="Type a name, phone number, number plate or page"
                 aria-label="Search"
                 className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-subtle"
               />
@@ -216,7 +216,7 @@ export function CommandSearch() {
                 return (
                   <li key={item.key} role="option" aria-selected={i === active}>
                     {header && (
-                      <p className="px-2.5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-subtle first:pt-1">
+                      <p className="px-2.5 pb-1 pt-3 text-xs font-medium text-subtle first:pt-1">
                         {header}
                       </p>
                     )}

@@ -25,7 +25,9 @@ export interface MapPolygon {
   label?: string;
 }
 
-const KATHMANDU: [number, number] = [27.7172, 85.324];
+// Whole-country view until there is data to fit to (no default city).
+const NEPAL: [number, number] = [28.3949, 84.124];
+const NEPAL_ZOOM = 7;
 
 export function escapeHtml(s: string | undefined | null): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -83,11 +85,11 @@ function LeafletMapView({
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !containerRef.current || mapRef.current) return;
       leafletRef.current = leaflet;
-      const map = leaflet.map(containerRef.current, { zoomControl: true, attributionControl: true }).setView(KATHMANDU, 12);
+      const map = leaflet.map(containerRef.current, { zoomControl: true, attributionControl: true }).setView(NEPAL, NEPAL_ZOOM);
       leaflet
-        .tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         })
         .addTo(map);
       map.on("click", (e: L.LeafletMouseEvent) => clickRef.current?.(e.latlng.lat, e.latlng.lng));
@@ -117,7 +119,7 @@ function LeafletMapView({
       for (const p of polygons) {
         const latlngs = p.rings.map((ring) => ring.map(([lng, lat]) => [lat, lng] as [number, number]));
         const poly = leaflet.polygon(latlngs, {
-          color: p.color ?? "#5b4bf5",
+          color: p.color ?? "#2456c7",
           weight: 2,
           fillOpacity: 0.12,
         });
@@ -127,14 +129,14 @@ function LeafletMapView({
       }
 
       if (line && line.length > 1) {
-        leaflet.polyline(line, { color: "#5b4bf5", weight: 4, opacity: 0.8, dashArray: "6 8" }).addTo(group);
+        leaflet.polyline(line, { color: "#2456c7", weight: 4, opacity: 0.8, dashArray: "2 8" }).addTo(group);
         line.forEach((ll) => bounds.push(ll));
       }
 
       for (const m of markers) {
         const icon = leaflet.divIcon({
           className: "",
-          html: `<div class="mr-driver-pin${m.pulse ? " pulse-danger" : ""}" style="background:${m.color ?? "#5b4bf5"}"></div>`,
+          html: `<div class="mr-driver-pin${m.pulse ? " pulse-danger" : ""}" style="background:${m.color ?? "#2456c7"}"></div>`,
           iconSize: [14, 14],
           iconAnchor: [7, 7],
         });
@@ -217,8 +219,8 @@ function GoogleMapView({
         await Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("marker")]);
         if (cancelled || !containerRef.current || mapRef.current) return;
         const map = new google.maps.Map(containerRef.current, {
-          center: { lat: KATHMANDU[0], lng: KATHMANDU[1] },
-          zoom: 12,
+          center: { lat: NEPAL[0], lng: NEPAL[1] },
+          zoom: NEPAL_ZOOM,
           mapId: GOOGLE_MAP_ID,
           clickableIcons: false,
           streetViewControl: false,
@@ -260,7 +262,7 @@ function GoogleMapView({
 
     for (const p of polygons) {
       const paths = p.rings.map((ring) => ring.map(([lng, lat]) => ({ lat, lng })));
-      const color = p.color ?? "#5b4bf5";
+      const color = p.color ?? "#2456c7";
       const poly = new google.maps.Polygon({
         map,
         paths,
@@ -291,7 +293,7 @@ function GoogleMapView({
         strokeOpacity: 0,
         icons: [
           {
-            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.8, strokeColor: "#5b4bf5", strokeWeight: 4, scale: 3 },
+            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.8, strokeColor: "#2456c7", strokeWeight: 4, scale: 3 },
             offset: "0",
             repeat: "14px",
           },
@@ -304,7 +306,7 @@ function GoogleMapView({
     for (const m of markers) {
       const pin = document.createElement("div");
       pin.className = `mr-driver-pin${m.pulse ? " pulse-danger" : ""}`;
-      pin.style.background = m.color ?? "#5b4bf5";
+      pin.style.background = m.color ?? "#2456c7";
       const marker = new google.maps.marker.AdvancedMarkerElement({
         map,
         position: { lat: m.lat, lng: m.lng },

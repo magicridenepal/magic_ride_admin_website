@@ -1,14 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Pause, Play, Radio } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api, toPage, type AnyRecord } from "@/lib/api";
 import { relativeTime, str } from "@/lib/format";
 import { latLng } from "@/lib/mappers";
-import { EmptyState, ErrorState, PageHeader, StatCard } from "@/components/ui/feedback";
-import { Button, Card, cx, StatusBadge } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
+import { Button, Card, cx } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { Tabs } from "@/components/ui/details";
 import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
@@ -69,9 +69,9 @@ export function LiveView() {
         id: d.id,
         lat: d.lat,
         lng: d.lng,
-        color: d.busy ? "#1d63c9" : "#12805c",
+        color: d.busy ? "#2456c7" : "#17784f",
         tooltip: d.name ?? d.phone ?? d.id,
-        popup: `<b>${escapeHtml(d.name ?? "Driver")}</b><br/>${escapeHtml(d.phone ?? "")}<br/>${escapeHtml(d.vehicleType ?? "")} · ${escapeHtml(d.state ?? "")}<br/><a href="/drivers/${encodeURIComponent(d.id)}">Open profile →</a>`,
+        popup: `<b>${escapeHtml(d.name ?? "Driver")}</b><br/>${escapeHtml(d.phone ?? "")}<br/>${escapeHtml(d.vehicleType ?? "")}, ${d.busy ? "on a trip" : "free"}<br/><a href="/drivers/${encodeURIComponent(d.id)}">Open driver</a>`,
       })),
     [drivers],
   );
@@ -81,23 +81,16 @@ export function LiveView() {
     <>
       <PageHeader
         title={
-          <span className="flex items-center gap-2.5">
-            Live map
-            {!paused && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
-                <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live
-              </span>
-            )}
-          </span>
+          "Live map"
         }
-        description="Online drivers and their last reported positions, refreshed every 10 seconds."
+        description={paused ? "Paused. Press Resume to keep the map moving." : "Where online drivers are right now. The map updates every 10 seconds."}
         actions={
           <>
             <Tabs
               value={vehicle}
               onChange={setVehicle}
               options={[
-                { value: "all", label: "All" },
+                { value: "all", label: "All vehicles" },
                 { value: "bike", label: "Bikes" },
                 { value: "car", label: "Cars" },
               ]}
@@ -109,22 +102,21 @@ export function LiveView() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <StatCard label="Online drivers" value={drivers.length} loading={q.isLoading} icon={<Radio className="size-4" />} />
-        <StatCard label="Available" value={drivers.length - busy} loading={q.isLoading} tone="success" />
-        <StatCard label="On a trip" value={busy} loading={q.isLoading} tone="info" />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <Card className="order-2 overflow-hidden xl:order-1">
+          {q.data && (
+            <p className="border-b border-border px-4 py-3 text-sm text-muted">
+              <span className="font-semibold text-fg">{drivers.length} online</span>: {drivers.length - busy} free, {busy} on a trip
+            </p>
+          )}
           {q.error ? (
             <ErrorState error={q.error} onRetry={() => q.refetch()} />
           ) : q.isLoading ? (
-            <LogoLoader label="Finding online drivers…" />
+            <LogoLoader label="Loading…" />
           ) : drivers.length === 0 ? (
-            <EmptyState title="No drivers online" description="Drivers appear here when they go online in the driver app." />
+            <EmptyState title="No drivers online" description="Drivers show up here as soon as they press Go online in the driver app." />
           ) : (
-            <ul className="scroll-thin max-h-[calc(100vh-320px)] min-h-40 divide-y divide-border overflow-y-auto">
+            <ul className="scroll-thin max-h-[calc(100vh-230px)] min-h-40 divide-y divide-border overflow-y-auto">
               {drivers.map((d) => (
                 <li
                   key={d.id}
@@ -133,11 +125,11 @@ export function LiveView() {
                   className={cx("flex items-center justify-between gap-2 px-4 py-3", selected === d.id && "bg-surface-2/70")}
                 >
                   <Link href={`/drivers/${d.id}`} className="min-w-0">
-                    <PersonCell name={d.name} sub={d.phone ?? relativeTime(d.updatedAt)} size={28} />
+                    <PersonCell name={d.name} sub={d.phone ?? (d.updatedAt ? relativeTime(d.updatedAt) : undefined)} size={28} />
                   </Link>
                   <div className="flex flex-col items-end gap-1">
                     <VehicleTag type={d.vehicleType} />
-                    <StatusBadge status={d.busy ? "on_trip" : d.state ?? "online"} />
+                    <span className={cx("text-xs font-medium", d.busy ? "text-info" : "text-success")}>{d.busy ? "On a trip" : "Free"}</span>
                   </div>
                 </li>
               ))}
@@ -145,13 +137,13 @@ export function LiveView() {
           )}
         </Card>
         <Card className="order-1 overflow-hidden xl:order-2">
-          <MapView markers={shownMarkers} className="h-[calc(100vh-320px)] min-h-[420px] rounded-none" fitKey={`${vehicle}-${selected ?? ""}`} />
+          <MapView markers={shownMarkers} className="h-[calc(100vh-230px)] min-h-[420px] rounded-none" fitKey={`${vehicle}-${selected ?? ""}`} />
           <div className="flex gap-4 border-t border-border px-4 py-2.5 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#12805c]" /> Available
+              <span className="size-2.5 rounded-full bg-[#17784f]" /> Free, waiting for a ride
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#1d63c9]" /> On trip
+              <span className="size-2.5 rounded-full bg-[#2456c7]" /> On a trip
             </span>
           </div>
         </Card>

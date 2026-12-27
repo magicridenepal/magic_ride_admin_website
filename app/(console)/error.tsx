@@ -17,7 +17,7 @@ export default function ConsoleError({ error, retry }: { error: unknown; retry: 
       <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-danger-soft text-danger">
         <AlertTriangle className="size-6" />
       </span>
-      <h1 className="text-lg font-semibold">This page hit a problem</h1>
+      <h1 className="text-lg font-semibold">Something went wrong on this page</h1>
       <p className="mt-1 text-sm text-muted">
         Nothing was changed. Try again — if it keeps happening, send the reference below to the tech team.
       </p>
@@ -30,7 +30,7 @@ export default function ConsoleError({ error, retry }: { error: unknown; retry: 
           href="/"
           className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium shadow-card hover:bg-surface-2"
         >
-          <Home className="size-4" /> Dashboard
+          <Home className="size-4" /> Go to overview
         </Link>
       </div>
     </Card>
