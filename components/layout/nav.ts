@@ -7,12 +7,15 @@ import {
   Map,
   MapPinned,
   MapPinPlus,
+  Package,
   Plug,
   Settings,
   Siren,
+  Store,
   Tags,
   UserCog,
   Users,
+  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +40,8 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "Daily work",
     items: [
       { href: "/rides", label: "Rides", icon: Activity },
+      { href: "/orders", label: "Parcel, rental, food", icon: Package, roles: ["super_admin", "operations", "support"] },
+      { href: "/restaurants", label: "Restaurants", icon: UtensilsCrossed, roles: ["super_admin", "operations", "support"] },
       { href: "/drivers", label: "Drivers", icon: Car },
       { href: "/users", label: "User accounts", icon: Users },
       { href: "/places", label: "Missing places", icon: MapPinPlus, roles: ["super_admin", "operations", "support"] },
@@ -47,6 +52,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: "/reports", label: "Reports", icon: BarChart3, roles: ["super_admin", "finance", "operations"] },
       { href: "/pricing", label: "Prices", icon: Tags, roles: ["super_admin", "finance", "operations"] },
+      { href: "/services", label: "Parcel, rental, food prices", icon: Store, roles: ["super_admin", "finance", "operations"] },
       { href: "/zones", label: "Areas", icon: Map, roles: ["super_admin", "operations"] },
     ],
   },

@@ -48,6 +48,34 @@ function useSosAlerts(count: number | undefined) {
   });
 }
 
+/** Food orders wait only 15 minutes for staff, so count them on every page and say when one arrives. */
+function useOrdersToConfirm() {
+  const { data: me } = useAdminMe();
+  return useQuery({
+    queryKey: ["orders-to-confirm"],
+    queryFn: async () => (await api.get<{ toConfirm: number }>("orders/summary")).data.toConfirm,
+    enabled: !!me?.role && me.role !== "finance",
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+function useOrderAlerts(count: number | undefined) {
+  const router = useRouter();
+  const prev = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (count === undefined) return;
+    if (prev.current !== undefined && count > prev.current) {
+      toast.warning("New food order", {
+        description: "Call the restaurant and confirm it within 15 minutes.",
+        duration: 15_000,
+        action: { label: "Open", onClick: () => router.push("/orders") },
+      });
+    }
+    prev.current = count;
+  }, [count, router]);
+}
+
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener("online", cb);
   window.addEventListener("offline", cb);
@@ -130,11 +158,13 @@ function NavList({
   pathname,
   role,
   sosCount,
+  orderCount,
   onNavigate,
 }: {
   pathname: string | null;
   role?: string;
   sosCount?: number;
+  orderCount?: number;
   onNavigate?: () => void;
 }) {
   return (
@@ -174,6 +204,11 @@ function NavList({
                             {sosCount >= 100 ? "99+" : sosCount}
                           </span>
                         )}
+                        {item.href === "/orders" && !!orderCount && (
+                          <span className="rounded bg-danger px-1.5 text-xs font-semibold leading-5 text-white" title="Food orders to confirm">
+                            {orderCount >= 100 ? "99+" : orderCount}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );
@@ -196,6 +231,7 @@ function ActiveNavList(props: Omit<Parameters<typeof NavList>[0], "pathname">) {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: me } = useAdminMe();
   const { data: sosCount } = useOpenSosCount();
+  const { data: orderCount } = useOrdersToConfirm();
 
   return (
     <div className="flex h-full flex-col border-r border-border bg-sidebar text-sidebar-fg">
@@ -207,8 +243,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <Suspense fallback={<NavList pathname={null} role={me?.role} sosCount={sosCount} onNavigate={onNavigate} />}>
-        <ActiveNavList role={me?.role} sosCount={sosCount} onNavigate={onNavigate} />
+      <Suspense fallback={<NavList pathname={null} role={me?.role} sosCount={sosCount} orderCount={orderCount} onNavigate={onNavigate} />}>
+        <ActiveNavList role={me?.role} sosCount={sosCount} orderCount={orderCount} onNavigate={onNavigate} />
       </Suspense>
     </div>
   );
@@ -268,6 +304,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: sosCount } = useOpenSosCount(); // same query as the sidebar badge (shared cache)
   useSosAlerts(sosCount);
+  useOrderAlerts(useOrdersToConfirm().data);
 
   return (
     <div className="flex min-h-screen">

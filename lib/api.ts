@@ -120,6 +120,7 @@ export const api = {
   post: <T = unknown>(path: string, body?: unknown) => request<T>("POST", path, { body: body ?? {} }),
   put: <T = unknown>(path: string, body?: unknown) => request<T>("PUT", path, { body }),
   patch: <T = unknown>(path: string, body?: unknown) => request<T>("PATCH", path, { body: body ?? {} }),
+  delete: <T = unknown>(path: string) => request<T>("DELETE", path),
 };
 
 /* ------------------------------------------------------------------ */

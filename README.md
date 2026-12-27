@@ -23,6 +23,8 @@ super admin from **System → Staff**.
 | | SOS alerts: live list + map, resolve with notes, sidebar badge | `sos`, `sos/{id}/resolve` |
 | Operations | Rides: filter by status/date/phone; detail with map, timeline, fare breakdown, **adjust fare** | `rides`, `rides/{id}`, `rides/{id}/adjust-fare` |
 | | Drivers & KYC: review queue, document previews (signed URLs), **approve / reject per document / suspend** | `drivers`, `drivers/{id}`, `drivers/{id}/kyc/*`, `media/{id}/url` |
+| | Parcel, rental, food: confirm food orders, follow and cancel orders | `orders`, `orders/{id}/confirm`, `orders/{id}/cancel` |
+| | Restaurants and menus; prices and open/closed on "Parcel, rental, food prices" | `restaurants`, `menu/{id}`, `services` |
 | | Users: search, filter, **block (with reason) / unblock** | `users`, `users/{id}/block`, `users/{id}/unblock` |
 | Business | Reports: date presets, revenue chart, ride report, **CSV export** | `reports/revenue`, `reports/rides` |
 | | Pricing: bike/car rates, live fare calculator, version history | `pricing`, `pricing/{vehicle_type}` |
