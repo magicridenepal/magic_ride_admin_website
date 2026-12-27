@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/ui/feedback";
 import { Badge, Button, Card, CardHeader, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { LogoLoader } from "@/components/ui/logo-spinner";
 import { NumberInput } from "@/components/ui/number-input";
-import { partLabel, settingInfo, toServerNames, type SettingInfo } from "@/lib/setting-labels";
+import { HIDDEN_SETTINGS, partLabel, settingInfo, toServerNames, type SettingInfo } from "@/lib/setting-labels";
 
 type Values = Record<string, unknown>;
 
@@ -256,6 +256,7 @@ export function SettingsView() {
   const update = (k: string, v: unknown) => setDraft({ ...values, [k]: v });
 
   const keys = Object.keys(values)
+    .filter((k) => !HIDDEN_SETTINGS.has(k))
     .filter((k) => `${k} ${settingInfo(k)?.label ?? ""}`.toLowerCase().includes(filter.toLowerCase()))
     .sort();
 
@@ -263,7 +264,7 @@ export function SettingsView() {
     <>
       <PageHeader
         title="App settings"
-        description="How the rider and driver apps behave: how far to look for drivers, time limits and features. Changes reach the apps as soon as you save."
+        description="How the rider and driver apps behave: how far to look for drivers, time limits and price rules. Changes reach the apps as soon as you save."
         actions={
           <>
             {dirtyKeys.length > 0 && (
