@@ -13,6 +13,7 @@ import { Avatar, cx } from "@/components/ui/primitives";
 import { LogoSpinner } from "@/components/ui/logo-spinner";
 import { CommandSearch } from "./command-search";
 import { NAV } from "./nav";
+import { RentalAlerts } from "./rental-alerts";
 
 function useOpenSosCount() {
   return useQuery({
@@ -308,6 +309,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
+      <RentalAlerts />
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 lg:block">
         <Sidebar />
       </aside>
