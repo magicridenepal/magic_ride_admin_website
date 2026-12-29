@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { RentalItem, RentalType } from "@/lib/rentals";
+import { isMobile } from "@/components/customer-fields";
 import { MapView } from "@/components/map-view";
 import { Modal } from "@/components/ui/modal";
 import { Button, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
@@ -26,7 +27,11 @@ export function ItemForm({ item: i, types, onClose }: { item?: RentalItem; types
     quantity: String(i?.quantity ?? 1),
     photoUrls: i?.photoUrls ?? [],
     isActive: i?.isActive ?? true,
+    ownerName: i?.owner?.name ?? "",
+    ownerPhone: i?.owner?.phone ?? "",
+    ownerPercent: i?.owner?.percent == null ? "" : String(i.owner.percent),
   });
+  const [hasOwner, setHasOwner] = useState(!!i?.owner);
   const [spot, setSpot] = useState(i ? { lat: i.lat, lng: i.lng } : null);
   const [tried, setTried] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -42,6 +47,9 @@ export function ItemForm({ item: i, types, onClose }: { item?: RentalItem; types
     price: !f.priceHour && !f.priceDay && !f.priceMonth ? "Enter at least one price." : undefined,
     quantity: !(Number.isInteger(quantity) && quantity >= 1 && quantity <= 500) ? "Enter 1 to 500." : undefined,
     spot: !spot ? "Click the map where it is." : undefined,
+    ownerName: hasOwner && f.ownerName.trim().length < 2 ? "Enter the owner's name." : undefined,
+    ownerPhone: hasOwner && !isMobile(f.ownerPhone) ? "Enter a 10-digit mobile number." : undefined,
+    ownerPercent: hasOwner && f.ownerPercent !== "" && Number(f.ownerPercent) > 100 ? "Enter 0 to 100." : undefined,
   };
   const bad = Object.values(errors).some(Boolean);
   const shown: Partial<typeof errors> = tried ? errors : {};
@@ -66,6 +74,9 @@ export function ItemForm({ item: i, types, onClose }: { item?: RentalItem; types
         priceMonth: f.priceMonth || null,
         deposit: f.deposit ?? 0,
         quantity,
+        ownerName: hasOwner ? f.ownerName.trim() : null,
+        ownerPhone: hasOwner ? f.ownerPhone.trim() : null,
+        ownerPercent: hasOwner && f.ownerPercent !== "" ? Number(f.ownerPercent) : null,
       };
       return i ? api.put(`rental-items/${i.id}`, body) : api.post("rental-items", body);
     },
@@ -144,6 +155,29 @@ export function ItemForm({ item: i, types, onClose }: { item?: RentalItem; types
         <Field label="Address" error={shown.address}>
           <Input maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} />
         </Field>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-border px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium">It belongs to someone else</p>
+            <p className="text-xs text-muted">Turn on if a person gave it to you to rent out. Customers don&apos;t see this.</p>
+          </div>
+          <Switch checked={hasOwner} onChange={setHasOwner} label="It belongs to someone else" />
+        </div>
+        {hasOwner && (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <Field label="Owner's name" error={shown.ownerName}>
+              <Input maxLength={80} value={f.ownerName} onChange={(e) => set("ownerName", e.target.value)} />
+            </Field>
+            <Field label="Owner's mobile" error={shown.ownerPhone}>
+              <Input type="tel" maxLength={20} value={f.ownerPhone} onChange={(e) => set("ownerPhone", e.target.value)} />
+            </Field>
+            <Field label="Owner's share in % (optional)" hint="75 means Rs 75 of every Rs 100 rent" error={shown.ownerPercent}>
+              <Input inputMode="numeric" maxLength={3} value={f.ownerPercent} onChange={(e) => set("ownerPercent", e.target.value.replace(/\D/g, ""))} />
+            </Field>
+          </div>
+        )}
       </div>
 
       <div className="mt-5"><PhotosField value={f.photoUrls} onChange={(v) => set("photoUrls", v)} onBusy={setUploading} /></div>

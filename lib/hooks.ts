@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, toPage, type AnyRecord, type Page } from "./api";
 import { str } from "./format";
 
@@ -12,6 +12,16 @@ export function useDebounced<T>(value: T, delay = 350): T {
     return () => clearTimeout(t);
   }, [value, delay]);
   return v;
+}
+
+/** The same key for the same form content, so sending a form twice saves it once. */
+export function useRequestKey() {
+  const last = useRef({ content: "", key: "" });
+  return useCallback((body: unknown) => {
+    const content = JSON.stringify(body);
+    if (last.current.content !== content) last.current = { content, key: crypto.randomUUID() };
+    return last.current.key;
+  }, []);
 }
 
 const noopSubscribe = () => () => {};

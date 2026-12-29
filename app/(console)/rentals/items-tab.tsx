@@ -42,7 +42,7 @@ export function ItemsTab({ onAddType }: { onAddType: () => void }) {
           )}
           <div className="leading-tight">
             <p className="font-medium">{i.name}</p>
-            <p className="max-w-64 truncate text-xs text-muted">{i.address}</p>
+            <p className="max-w-64 truncate text-xs text-muted">{i.owner ? `Belongs to ${i.owner.name}. ` : ""}{i.address}</p>
           </div>
         </div>
       ),
