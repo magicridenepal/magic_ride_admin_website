@@ -4,30 +4,33 @@ import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
 import { useClientValue, useCursorList, useDebounced } from "@/lib/hooks";
 import { dateTime, money, relativeTime } from "@/lib/format";
-import { KIND_LABELS, lengthText, ORDER_STATUSES, orderStatus, type Order, type OrderKind } from "@/lib/orders";
+import { getOrderCounts, lengthText, orderStatus, orderStatuses, type Order, type OrderKind } from "@/lib/orders";
 import { rideTypeLabel } from "@/lib/mappers";
 import { CursorPager, DataTable, type Column } from "@/components/ui/data-table";
-import { EmptyState, PageHeader } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 import { PersonCell, RouteCell } from "@/components/entities";
 
-export function OrdersView() {
+const EMPTY: Record<OrderKind, [string, string]> = {
+  parcel: ["No parcels yet", "Parcels appear here as soon as customers send them from the app."],
+  rental: ["No rentals with a driver yet", "They appear here as soon as customers book them in the app."],
+  food: ["No food orders yet", "Orders appear here as soon as customers send them from the app."],
+};
+
+/** Orders of one kind, inside the Parcels, Rentals and Food pages. */
+export function OrdersList({ kind }: { kind: OrderKind }) {
   const router = useRouter();
-  const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
   const [phone, setPhone] = useState("");
   const debouncedPhone = useDebounced(phone.trim());
   const list = useCursorList<Order>("orders", { kind, status, phone: debouncedPhone }, { limit: 25, refetchInterval: 20_000 });
   // Shares its cache with the count in the side menu
   const started = useClientValue(() => true, false); // the menu may already have the count while this page is still starting
-  const waiting = useQuery({
-    queryKey: ["orders-to-confirm"],
-    queryFn: async () => (await api.get<{ toConfirm: number }>("orders/summary")).data.toConfirm,
-    refetchInterval: 30_000,
-  }).data;
+  const counts = useQuery({ queryKey: ["orders-to-confirm"], queryFn: getOrderCounts, refetchInterval: 30_000 }).data;
+  const waiting = kind === "food" ? counts?.toConfirm : 0;
+  const toSend = kind === "parcel" ? counts?.parcelsToSend : 0;
 
   const columns: Column<Order>[] = [
     {
@@ -41,15 +44,21 @@ export function OrdersView() {
     },
     {
       key: "what",
-      header: "Order",
-      cell: (o) => (
-        <div className="leading-tight">
-          <p className="font-medium">{KIND_LABELS[o.kind]}</p>
-          <p className="max-w-44 truncate text-xs text-muted">
-            {o.kind === "food" ? o.restaurant?.name : o.kind === "rental" ? `${rideTypeLabel(o.vehicleType)}, ${lengthText(o.details)}` : o.details.category}
-          </p>
-        </div>
-      ),
+      header: kind === "food" ? "Restaurant" : kind === "rental" ? "Vehicle" : "Parcel",
+      cell: (o) => {
+        const [first, second] =
+          kind === "food"
+            ? [o.restaurant?.name, `${o.items.reduce((n, i) => n + i.quantity, 0)} dishes`]
+            : kind === "rental"
+              ? [rideTypeLabel(o.vehicleType), lengthText(o.details)]
+              : [`${o.details.category}, ${o.details.size}`, o.office ? `Through ${o.office.name}` : "Driver collects it"];
+        return (
+          <div className="leading-tight">
+            <p className="font-medium">{first}</p>
+            <p className="max-w-44 truncate text-xs text-muted">{second}</p>
+          </div>
+        );
+      },
     },
     {
       key: "status",
@@ -84,7 +93,6 @@ export function OrdersView() {
 
   return (
     <>
-      <PageHeader title="Parcel, rental and food orders" description="Everything customers order besides rides. Click an order to see it, call people, or cancel it." />
       {started && !!waiting && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/50 bg-danger-soft px-5 py-3 text-sm">
           <p className="text-danger">
@@ -92,8 +100,20 @@ export function OrdersView() {
             then confirm. Orders not confirmed in 15 minutes are cancelled.
           </p>
           {status !== "PLACED" && (
-            <Button size="sm" onClick={() => { setKind(""); setPhone(""); setStatus("PLACED"); }}>
+            <Button size="sm" onClick={() => { setPhone(""); setStatus("PLACED"); }}>
               Show {waiting === 1 ? "it" : "them"}
+            </Button>
+          )}
+        </div>
+      )}
+      {started && !!toSend && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/50 bg-danger-soft px-5 py-3 text-sm">
+          <p className="text-danger">
+            <span className="font-semibold">{toSend === 1 ? "1 parcel is" : `${toSend} parcels are`} in your office.</span> Open {toSend === 1 ? "it" : "each one"} and send it with a driver.
+          </p>
+          {status !== "AT_OFFICE" && (
+            <Button size="sm" onClick={() => { setPhone(""); setStatus("AT_OFFICE"); }}>
+              Show {toSend === 1 ? "it" : "them"}
             </Button>
           )}
         </div>
@@ -104,17 +124,11 @@ export function OrdersView() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
             <Input placeholder="Search by phone number" aria-label="Search by phone number" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-9" />
           </div>
-          <Select value={kind} onChange={(e) => setKind(e.target.value)} className="w-40" aria-label="Kind of order">
-            <option value="">All kinds</option>
-            {(Object.keys(KIND_LABELS) as OrderKind[]).map((k) => (
-              <option key={k} value={k}>{KIND_LABELS[k]}</option>
-            ))}
-          </Select>
           <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-48" aria-label="Order status">
             <option value="">Any status</option>
             <option value="active">Not finished yet</option>
-            {ORDER_STATUSES.map((s) => (
-              <option key={s} value={s}>{orderStatus(s).label}</option>
+            {orderStatuses(kind).map((s) => (
+              <option key={s} value={s}>{orderStatus(s, kind).label}</option>
             ))}
           </Select>
         </div>
@@ -126,7 +140,7 @@ export function OrdersView() {
           onRetry={() => list.refetch()}
           rowKey={(o) => o.id}
           onRowClick={(o) => router.push(`/orders/${o.id}`)}
-          empty={kind || status || phone ? undefined : <EmptyState title="No orders yet" description="Orders appear here as soon as customers send them from the app." />}
+          empty={status || phone ? undefined : <EmptyState title={EMPTY[kind][0]} description={EMPTY[kind][1]} />}
         />
         <CursorPager page={list.page} hasNext={list.hasNext} onNext={list.next} onPrev={list.prev} count={list.data?.items.length} loading={list.isFetching} />
       </Card>

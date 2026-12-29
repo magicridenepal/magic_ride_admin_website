@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { RestaurantsView } from "./restaurants-view";
+import { FoodView } from "./food-view";
 
-export const metadata: Metadata = { title: "Restaurants" };
+export const metadata: Metadata = { title: "Food" };
 
 export default function Page() {
-  return <RestaurantsView />;
+  return <FoodView />;
 }

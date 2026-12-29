@@ -154,7 +154,38 @@ function CreateZoneModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function DeleteZoneModal({ zone, onClose }: { zone: { id: string; name: string }; onClose: () => void }) {
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api.delete(`zones/${zone.id}`),
+    onSuccess: () => {
+      toast.success("Area deleted", { description: zone.name });
+      qc.invalidateQueries({ queryKey: ["zones"] });
+      qc.invalidateQueries({ queryKey: ["pricing"] });
+      onClose();
+    },
+    onError: (e: Error) => toast.error("Not deleted", { description: e.message }),
+  });
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={`Delete ${zone.name}?`}
+      footer={
+        <>
+          <Button onClick={onClose}>Keep it</Button>
+          <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate()}>Delete area</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-muted">If this area has its own prices, they are deleted too. Rides there keep working and use your normal prices.</p>
+    </Modal>
+  );
+}
+
 export function ZonesView() {
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["zones"], queryFn: async () => findRows((await api.get("zones")).data) });
@@ -210,6 +241,15 @@ export function ZonesView() {
                       <p className="text-xs text-muted">Created {dateOnly(str(z, "createdAt"))}</p>
                     </div>
                     <Badge tone={active === false ? "neutral" : "success"} dot>{active === false ? "Not used" : "In use"}</Badge>
+                    <button
+                      type="button"
+                      onClick={() => setDeleting({ id, name: str(z, "name") ?? "this area" })}
+                      className="rounded-md p-1.5 text-subtle hover:bg-surface-2 hover:text-danger"
+                      aria-label={`Delete ${str(z, "name") ?? "area"}`}
+                      title="Delete"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
                   </li>
                 );
               })}
@@ -220,6 +260,7 @@ export function ZonesView() {
           <MapView polygons={shown} className="h-[calc(100vh-220px)] min-h-[420px] rounded-none" fitKey={`${hover ?? "all"}-${polygons.length}`} />
         </Card>
       </div>
+      {deleting && <DeleteZoneModal zone={deleting} onClose={() => setDeleting(null)} />}
       {creating && <CreateZoneModal onClose={() => setCreating(false)} />}
     </>
   );

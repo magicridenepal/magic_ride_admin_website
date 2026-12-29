@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { api, logout, toPage } from "@/lib/api";
 import { ROLE_LABELS, useAdminMe } from "@/lib/hooks";
 import { Avatar, cx } from "@/components/ui/primitives";
+import { getOrderCounts, type OrderCounts } from "@/lib/orders";
 import { LogoSpinner } from "@/components/ui/logo-spinner";
 import { CommandSearch } from "./command-search";
 import { NAV } from "./nav";
@@ -50,11 +51,11 @@ function useSosAlerts(count: number | undefined) {
 }
 
 /** Food orders wait only 15 minutes for staff, so count them on every page and say when one arrives. */
-function useOrdersToConfirm() {
+function useOrderCounts() {
   const { data: me } = useAdminMe();
   return useQuery({
     queryKey: ["orders-to-confirm"],
-    queryFn: async () => (await api.get<{ toConfirm: number }>("orders/summary")).data.toConfirm,
+    queryFn: getOrderCounts,
     enabled: !!me?.role && me.role !== "finance",
     refetchInterval: 30_000,
     retry: false,
@@ -70,7 +71,7 @@ function useOrderAlerts(count: number | undefined) {
       toast.warning("New food order", {
         description: "Call the restaurant and confirm it within 15 minutes.",
         duration: 15_000,
-        action: { label: "Open", onClick: () => router.push("/orders") },
+        action: { label: "Open", onClick: () => router.push("/restaurants") },
       });
     }
     prev.current = count;
@@ -131,7 +132,7 @@ function Breadcrumb() {
       href={hit.href}
       className="mr-1 hidden shrink-0 items-center gap-1.5 text-sm font-medium text-muted hover:text-fg md:flex"
     >
-      <ArrowLeft className="size-4" /> All {hit.label.toLowerCase()}
+      <ArrowLeft className="size-4" /> {hit.back ?? `All ${hit.label.toLowerCase()}`}
     </Link>
   );
 }
@@ -159,13 +160,13 @@ function NavList({
   pathname,
   role,
   sosCount,
-  orderCount,
+  orderCounts,
   onNavigate,
 }: {
   pathname: string | null;
   role?: string;
   sosCount?: number;
-  orderCount?: number;
+  orderCounts?: OrderCounts;
   onNavigate?: () => void;
 }) {
   return (
@@ -205,9 +206,14 @@ function NavList({
                             {sosCount >= 100 ? "99+" : sosCount}
                           </span>
                         )}
-                        {item.href === "/orders" && !!orderCount && (
+                        {item.href === "/restaurants" && !!orderCounts?.toConfirm && (
                           <span className="rounded bg-danger px-1.5 text-xs font-semibold leading-5 text-white" title="Food orders to confirm">
-                            {orderCount >= 100 ? "99+" : orderCount}
+                            {orderCounts.toConfirm >= 100 ? "99+" : orderCounts.toConfirm}
+                          </span>
+                        )}
+                        {item.href === "/parcels" && !!orderCounts?.parcelsToSend && (
+                          <span className="rounded bg-danger px-1.5 text-xs font-semibold leading-5 text-white" title="Parcels in your office to send">
+                            {orderCounts.parcelsToSend >= 100 ? "99+" : orderCounts.parcelsToSend}
                           </span>
                         )}
                       </Link>
@@ -232,7 +238,7 @@ function ActiveNavList(props: Omit<Parameters<typeof NavList>[0], "pathname">) {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { data: me } = useAdminMe();
   const { data: sosCount } = useOpenSosCount();
-  const { data: orderCount } = useOrdersToConfirm();
+  const { data: orderCounts } = useOrderCounts();
 
   return (
     <div className="flex h-full flex-col border-r border-border bg-sidebar text-sidebar-fg">
@@ -244,8 +250,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <Suspense fallback={<NavList pathname={null} role={me?.role} sosCount={sosCount} orderCount={orderCount} onNavigate={onNavigate} />}>
-        <ActiveNavList role={me?.role} sosCount={sosCount} orderCount={orderCount} onNavigate={onNavigate} />
+      <Suspense fallback={<NavList pathname={null} role={me?.role} sosCount={sosCount} orderCounts={orderCounts} onNavigate={onNavigate} />}>
+        <ActiveNavList role={me?.role} sosCount={sosCount} orderCounts={orderCounts} onNavigate={onNavigate} />
       </Suspense>
     </div>
   );
@@ -305,7 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: sosCount } = useOpenSosCount(); // same query as the sidebar badge (shared cache)
   useSosAlerts(sosCount);
-  useOrderAlerts(useOrdersToConfirm().data);
+  useOrderAlerts(useOrderCounts().data?.toConfirm);
 
   return (
     <div className="flex min-h-screen">

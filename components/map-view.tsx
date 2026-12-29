@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import type * as L from "leaflet";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "./ui/primitives";
 import { LogoLoader } from "./ui/logo-spinner";
 
@@ -49,9 +49,23 @@ const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 const GOOGLE_MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";
 const MAP_CLASS = "relative z-0 h-80 w-full overflow-hidden rounded-xl";
 
-/** Google Maps when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is set, otherwise free Leaflet/OSM tiles. */
+// Google refuses a key on web addresses its owner didn't allow, and only says so after the map was made.
+// Every map on the page then switches to the free one.
+let googleRefused = false;
+const refusedListeners = new Set<() => void>();
+function refuseGoogle() {
+  googleRefused = true;
+  refusedListeners.forEach((tell) => tell());
+}
+const onGoogleRefused = (tell: () => void) => {
+  refusedListeners.add(tell);
+  return () => void refusedListeners.delete(tell);
+};
+
+/** Google Maps when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is set and works here, otherwise free Leaflet/OSM tiles. */
 export function MapView(props: MapViewProps) {
-  return GOOGLE_MAPS_KEY ? <GoogleMapView {...props} /> : <LeafletMapView {...props} />;
+  const refused = useSyncExternalStore(onGoogleRefused, () => googleRefused, () => false);
+  return GOOGLE_MAPS_KEY && !refused ? <GoogleMapView {...props} /> : <LeafletMapView {...props} />;
 }
 
 /**
@@ -103,6 +117,7 @@ function LeafletMapView({
       mapRef.current?.remove();
       mapRef.current = null;
       layerRef.current = null;
+      lastFit.current = undefined;
     };
   }, []);
 
@@ -174,7 +189,9 @@ function loadGoogleMaps(): Promise<void> {
   if (!googleMapsPromise) {
     googleMapsPromise = new Promise<void>((resolve, reject) => {
       const cb = "__mrGoogleMapsReady";
-      (window as unknown as Record<string, () => void>)[cb] = () => resolve();
+      const w = window as unknown as Record<string, () => void>;
+      w[cb] = () => resolve();
+      w.gm_authFailure = refuseGoogle; // Google calls this name when it refuses the key
       const script = document.createElement("script");
       script.src =
         `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY!)}` +
@@ -206,7 +223,6 @@ function GoogleMapView({
   const lastFit = useRef<string | undefined>(undefined);
   const clickRef = useRef(onMapClick);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
   useEffect(() => {
     clickRef.current = onMapClick;
   }, [onMapClick]);
@@ -218,7 +234,11 @@ function GoogleMapView({
       .then(async () => {
         await Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("marker")]);
         if (cancelled || !containerRef.current || mapRef.current) return;
-        const map = new google.maps.Map(containerRef.current, {
+        // A fresh element each time: Google can't reuse one that already held a map
+        const el = document.createElement("div");
+        el.className = "size-full";
+        containerRef.current.replaceChildren(el);
+        const map = new google.maps.Map(el, {
           center: { lat: NEPAL[0], lng: NEPAL[1] },
           zoom: NEPAL_ZOOM,
           mapId: GOOGLE_MAP_ID,
@@ -234,12 +254,14 @@ function GoogleMapView({
         mapRef.current = map;
         setReady(true);
       })
-      .catch(() => !cancelled && setFailed(true));
+      .catch(refuseGoogle);
     return () => {
       cancelled = true;
       overlaysRef.current.forEach((o) => o.remove());
       overlaysRef.current = [];
       mapRef.current = null;
+      lastFit.current = undefined;
+      setReady(false); // coming back to this page makes a new map
     };
   }, []);
 
@@ -342,14 +364,9 @@ function GoogleMapView({
   return (
     <div className={cx(MAP_CLASS, className)}>
       <div ref={containerRef} className="absolute inset-0" />
-      {!ready && !failed && (
+      {!ready && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-surface-2">
           <LogoLoader label="Loading map…" size={48} />
-        </div>
-      )}
-      {failed && (
-        <div className="absolute inset-0 grid place-items-center bg-surface-2 p-4 text-center text-sm text-muted">
-          Google Maps couldn&apos;t load. Check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY and its website restrictions.
         </div>
       )}
     </div>

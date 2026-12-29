@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { OrdersView } from "./orders-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Parcel, rental and food orders" };
-
+/** Orders are listed on the Parcels, Rentals and Food pages; only /orders/[id] is a page here. */
 export default function Page() {
-  return <OrdersView />;
+  redirect("/parcels");
 }

@@ -43,6 +43,11 @@ const ACTIONS: Record<string, string> = {
   "user.block": "Blocked an account",
   "user.unblock": "Unblocked an account",
   "zone.create": "Added an area",
+  "zone.delete": "Deleted an area",
+  "parcel_office.create": "Added a parcel office",
+  "parcel_office.update": "Changed a parcel office",
+  "parcel.receive": "Received a parcel at the office",
+  "parcel.send": "Sent a parcel from the office",
 };
 
 const actionWords = (a: string | undefined) => (a ? ACTIONS[a] ?? humanize(a.replace(/\./g, " ")) : "—");
