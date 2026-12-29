@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -13,6 +14,7 @@ import { KeyValue } from "@/components/ui/details";
 import { EmptyState } from "@/components/ui/feedback";
 import { Modal } from "@/components/ui/modal";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui/primitives";
+import { NewBooking } from "./new-booking";
 
 function StatusBadge({ b }: { b: RentalBooking }) {
   const [label, tone] = b.isLate ? (["Late to return", "danger"] as const) : (BOOKING_STATUS[b.status] ?? [b.status, "neutral"]);
@@ -85,6 +87,12 @@ function BookingModal({ booking, onClose }: { booking: RentalBooking; onClose: (
               ["Deposit, given back later", b.deposit.amount ? money(b.deposit.amount) : "None"],
               ["Customer must bring", b.item.type.bringNote ?? "Nothing"],
               ["Where it is", b.item.place.address],
+              ...(b.owner
+                ? ([
+                    ["Belongs to", `${b.owner.name}, ${b.owner.phone}`],
+                    ["Owner gets", b.owner.gets ? money(b.owner.gets.amount) : "Agree with the owner"],
+                  ] as [string, string][])
+                : []),
               ["Note from the customer", b.note ?? "None"],
               ...(b.cancelledAt ? ([["Closed", dateTime(b.cancelledAt)], ["Reason", b.cancelReason ?? "None given"]] as [string, string][]) : []),
               ...(b.returnedAt ? ([["Returned", dateTime(b.returnedAt)]] as [string, string][]) : []),
@@ -100,6 +108,7 @@ export function BookingsTab({ late }: { late: number }) {
   const [status, setStatus] = useState("active");
   const [phone, setPhone] = useState("");
   const [open, setOpen] = useState<RentalBooking | null>(null);
+  const [adding, setAdding] = useState(false);
   const list = useCursorList<RentalBooking>("rental-bookings", { status, phone: useDebounced(phone.trim()) }, { limit: 25, refetchInterval: 20_000 });
   const columns: Column<RentalBooking>[] = [
     { key: "created", header: "Asked", cell: (b) => <span className="whitespace-nowrap text-[13px] text-muted" title={dateTime(b.createdAt)}>{relativeTime(b.createdAt)}</span> },
@@ -142,6 +151,7 @@ export function BookingsTab({ late }: { late: number }) {
             <option value="">All bookings</option>
             {Object.entries(BOOKING_STATUS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
           </Select>
+          <Button variant="primary" className="ml-auto" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>New booking</Button>
         </div>
         <DataTable
           columns={columns}
@@ -151,10 +161,19 @@ export function BookingsTab({ late }: { late: number }) {
           onRetry={() => list.refetch()}
           rowKey={(b) => b.id}
           onRowClick={setOpen}
-          empty={phone || status !== "active" ? undefined : <EmptyState title="No open bookings" description="Bookings appear here as soon as customers send them from the app." />}
+          empty={phone || status !== "active" ? undefined : <EmptyState title="No open bookings" description="Bookings appear here as soon as customers send them from the app. If someone comes to your office, press New booking." />}
         />
         <CursorPager page={list.page} hasNext={list.hasNext} onNext={list.next} onPrev={list.prev} count={list.data?.items.length} loading={list.isFetching} />
       </Card>
+      {adding && (
+        <NewBooking
+          onClose={() => setAdding(false)}
+          onSaved={(b) => {
+            setAdding(false);
+            setOpen(b);
+          }}
+        />
+      )}
       {open && <BookingModal booking={open} onClose={() => setOpen(null)} />}
     </>
   );

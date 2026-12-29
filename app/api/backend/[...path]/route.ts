@@ -39,6 +39,9 @@ async function forward(request: NextRequest, ctx: Ctx) {
   const hasBody = !["GET", "HEAD"].includes(request.method);
   if (hasBody) headers["Content-Type"] = request.headers.get("content-type") ?? "application/json";
 
+  const key = request.headers.get("idempotency-key");
+  if (key) headers["Idempotency-Key"] = key;
+
   let upstream: Response;
   try {
     upstream = await fetch(target, {

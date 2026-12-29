@@ -25,12 +25,12 @@ export const SETTING_INFO: Record<string, SettingInfo> = {
   },
   offer_timeout_seconds: {
     label: "Time for a driver to accept",
-    help: "How long a ride request stays on a driver's screen before it goes to the next driver.",
+    help: "How long a ride request stays on a driver's screen before it goes to the next driver. If nobody accepts, the drivers who didn't answer are asked again.",
     unit: "seconds",
   },
   max_offers: {
     label: "Drivers to try per ride",
-    help: "How many drivers are asked, one after another, before the rider is told no driver was found.",
+    help: "How many different drivers are asked, one after another. After that, those who didn't answer are asked again.",
     unit: "drivers",
   },
   search_timeout_seconds: {

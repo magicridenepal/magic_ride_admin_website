@@ -32,6 +32,8 @@ export interface RentalItem {
   deposit: Amount;
   quantity: number;
   isActive: boolean;
+  /** Someone else's thing that we rent out for them. */
+  owner?: { name: string; phone: string; percent: number | null } | null;
   openBookings: number;
 }
 
@@ -55,6 +57,7 @@ export interface RentalBooking {
   isLate: boolean;
   item: { id: string; name: string; photoUrl: string | null; phone: string; place: { address: string }; type: { name: string; bringNote: string | null } };
   customer: { id: string; fullName: string | null; phone: string };
+  owner?: { name: string; phone: string; gets: Amount | null } | null;
 }
 
 export const ICON_LABELS: Record<string, string> = {
@@ -81,5 +84,7 @@ export const BOOKING_STATUS: Record<string, [string, Tone]> = {
   EXPIRED: ["Not answered in time", "neutral"],
 };
 
+/** The longest rental for each unit; the server checks the same. */
+export const MAX_LENGTH: Record<RentalUnit, number> = { hour: 23, day: 30, month: 12 };
 export const lengthText = (length: number, unit: RentalUnit) => `${length} ${unit}${length === 1 ? "" : "s"}`;
 export const canEditRentals = (role?: string) => role === "super_admin" || role === "operations";

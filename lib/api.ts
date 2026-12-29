@@ -69,14 +69,17 @@ function describeDetails(details: unknown): string | undefined {
 export async function request<T = unknown>(
   method: string,
   path: string,
-  options: { query?: Query; body?: unknown; raw?: boolean } = {},
+  options: { query?: Query; body?: unknown; raw?: boolean; key?: string } = {},
 ): Promise<Envelope<T>> {
   const url = `/api/backend/admin/${path.replace(/^\/+/, "")}${toQueryString(options.query)}`;
   let res: Response;
   try {
     res = await fetch(url, {
       method,
-      headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(options.key ? { "Idempotency-Key": options.key } : {}),
+      },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
     });
@@ -117,7 +120,8 @@ export async function request<T = unknown>(
 
 export const api = {
   get: <T = unknown>(path: string, query?: Query) => request<T>("GET", path, { query }),
-  post: <T = unknown>(path: string, body?: unknown) => request<T>("POST", path, { body: body ?? {} }),
+  /** With a key the server does the same request only once, also when it is sent again after a lost connection. */
+  post: <T = unknown>(path: string, body?: unknown, key?: string) => request<T>("POST", path, { body: body ?? {}, key }),
   put: <T = unknown>(path: string, body?: unknown) => request<T>("PUT", path, { body }),
   patch: <T = unknown>(path: string, body?: unknown) => request<T>("PATCH", path, { body: body ?? {} }),
   delete: <T = unknown>(path: string) => request<T>("DELETE", path),

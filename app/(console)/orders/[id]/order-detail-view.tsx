@@ -21,7 +21,7 @@ const ACTOR: Record<string, string> = { customer: "customer", driver: "driver", 
 
 /** What each step means, in plain words. */
 function stepText(o: Order, step: NonNullable<Order["timeline"]>[number]) {
-  if (step.to === "AT_OFFICE") return step.from === "OPEN" ? "No driver took it, still in our office" : "We received the parcel";
+  if (step.to === "AT_OFFICE") return step.from === "OPEN" ? "No driver took it, still in our office" : step.from ? "We received the parcel" : "The customer handed it in at our office";
   if (step.to === "OPEN" && step.from === "AT_OFFICE") return "Sent, looking for a driver";
   if (step.to === "OPEN") return step.from === "ACCEPTED" ? "Driver gave the job back" : step.from === "PLACED" ? "Restaurant confirmed" : "Ordered, looking for a driver";
   if (step.to === "PLACED") return "Ordered";
@@ -155,7 +155,7 @@ export function OrderDetailView() {
   if (o.kind === "rental") facts.push(["Vehicle", rideTypeLabel(o.vehicleType)], ["Length", lengthText(o.details)], ["Starts", dateTime(o.startsAt)], ["Ends", dateTime(o.endsAt)]);
   if (o.kind === "parcel") facts.push(["Sending", `${o.details.category}, ${o.details.size}${o.details.fragile ? ", can break easily" : ""}`], ["Who pays", o.details.payer === "receiver" ? "The receiver, at delivery" : o.office ? "The sender, at our office" : "The sender, at pick-up"]);
   if (o.distanceMeters) facts.push(["Distance", km(o.distanceMeters)]);
-  if (o.code) facts.push(["Customer's code", o.code]);
+  if (o.code) facts.push(o.kind === "parcel" ? ["Delivery code", `${o.code}. The receiver tells it to the driver.`] : ["Customer's code", o.code]);
   if (o.note) facts.push(["Customer's note", o.note]);
   if (o.cancelReason) facts.push(["Why it was cancelled", o.cancelReason]);
 
@@ -183,6 +183,11 @@ export function OrderDetailView() {
                         ? "When you have it, check it and press We have it. The receiver pays at delivery, so don't take money now."
                         : `When you have it, check it, take ${money(o.total.amount)} in cash and press We have it.`}
                   </p>
+                  {o.status === "AT_OFFICE" && o.code && (
+                    <p className="mt-3 text-sm">
+                      Delivery code <span className="tabular mx-1 text-lg font-semibold">{o.code}</span> The sender gives it to the receiver, not to the driver.
+                    </p>
+                  )}
                 </div>
                 {o.status === "PLACED" ? (
                   <Button variant="success" loading={step.isPending} onClick={() => step.mutate("receive")}>We have it</Button>

@@ -14,7 +14,7 @@ import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 import { PersonCell, RouteCell } from "@/components/entities";
 
 const EMPTY: Record<OrderKind, [string, string]> = {
-  parcel: ["No parcels yet", "Parcels appear here as soon as customers send them from the app."],
+  parcel: ["No parcels yet", "Parcels appear here as soon as customers send them from the app. If someone brings one to your office, press New parcel."],
   rental: ["No rentals with a driver yet", "They appear here as soon as customers book them in the app."],
   food: ["No food orders yet", "Orders appear here as soon as customers send them from the app."],
 };
