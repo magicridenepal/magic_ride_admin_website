@@ -1,7 +1,7 @@
 import "server-only";
 
 export const API_BASE_URL = (
-  process.env.API_BASE_URL ?? "https://web-production-76894.up.railway.app"
+  process.env.API_BASE_URL ?? "https://core.magicridenepal.com"
 ).replace(/\/+$/, "");
 
 export const API_PREFIX = "/api/v1";

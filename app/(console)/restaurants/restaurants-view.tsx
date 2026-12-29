@@ -9,7 +9,7 @@ import { useAdminMe, useClientValue } from "@/lib/hooks";
 import { money } from "@/lib/format";
 import type { Restaurant } from "@/lib/orders";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { EmptyState, PageHeader } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/feedback";
 import { Badge, Button, Card, Input } from "@/components/ui/primitives";
 import { RestaurantForm } from "./restaurant-form";
 
@@ -19,7 +19,7 @@ export function openText(r: Restaurant) {
   return r.opensAt === r.closesAt ? "All day" : `${r.opensAt} to ${r.closesAt}`;
 }
 
-export function RestaurantsView() {
+export function RestaurantsList() {
   const router = useRouter();
   const me = useAdminMe();
   const started = useClientValue(() => true, false); // the menu may already know the role while this page is still starting
@@ -57,11 +57,11 @@ export function RestaurantsView() {
 
   return (
     <>
-      <PageHeader title="Restaurants" description="Places customers can order food from. Click one to change its details or its menu." actions={add} />
       <Card>
         {!!q.data?.length && (
-          <div className="border-b border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
             <Input placeholder="Search by name, address or phone" aria-label="Search restaurants" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full sm:w-80" />
+            {add}
           </div>
         )}
         <DataTable

@@ -114,7 +114,7 @@ function ServiceCard({ service, canEdit }: { service: Service; canEdit: boolean 
           </div>
         ) : (
           <p className="text-sm">
-            <Link href="/restaurants" className="font-medium text-primary hover:underline">Go to restaurants</Link> to add places, dishes and delivery charges.
+            <Link href="/restaurants" className="font-medium text-primary hover:underline">Go to Food</Link> to add places, dishes and delivery charges.
           </p>
         )}
         <Field
@@ -143,8 +143,8 @@ export function ServicesView() {
   return (
     <>
       <PageHeader
-        title="Parcel, rental and food prices"
-        description={canEdit || !me.data || !started ? "Set what customers pay, then open the service. New prices apply to new orders right away." : "Only a super admin can change these."}
+        title="Prices and opening"
+        description={canEdit || !me.data || !started ? "Set what customers pay for parcels, rentals and food, then open the service. New prices apply to new orders right away." : "Only a super admin can change these."}
       />
       {q.error && !q.data ? (
         <Card><ErrorState error={q.error} onRetry={() => q.refetch()} /></Card>

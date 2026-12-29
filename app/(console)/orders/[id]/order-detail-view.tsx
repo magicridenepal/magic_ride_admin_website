@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { dateTime, money } from "@/lib/format";
-import { isActiveOrder, KIND_LABELS, lengthText, orderStatus, type Order } from "@/lib/orders";
+import { isActiveOrder, KIND_LABELS, KIND_PAGES, lengthText, orderStatus, type Order } from "@/lib/orders";
 import { km, rideTypeLabel } from "@/lib/mappers";
 import { ErrorState, PageHeader } from "@/components/ui/feedback";
 import { Badge, Button, Card, CardHeader, cx, Field, Textarea } from "@/components/ui/primitives";
@@ -21,6 +21,8 @@ const ACTOR: Record<string, string> = { customer: "customer", driver: "driver", 
 
 /** What each step means, in plain words. */
 function stepText(o: Order, step: NonNullable<Order["timeline"]>[number]) {
+  if (step.to === "AT_OFFICE") return step.from === "OPEN" ? "No driver took it, still in our office" : "We received the parcel";
+  if (step.to === "OPEN" && step.from === "AT_OFFICE") return "Sent, looking for a driver";
   if (step.to === "OPEN") return step.from === "ACCEPTED" ? "Driver gave the job back" : step.from === "PLACED" ? "Restaurant confirmed" : "Ordered, looking for a driver";
   if (step.to === "PLACED") return "Ordered";
   if (step.to === "IN_PROGRESS") return o.kind === "rental" ? "Rental started" : "Driver picked it up";
@@ -75,7 +77,13 @@ function CancelModal({ order, onClose, onDone }: { order: Order; onClose: () => 
       onClose={onClose}
       size="sm"
       title="Cancel this order?"
-      description={order.driver ? "The customer and the driver are told right away." : "The customer is told right away."}
+      description={
+        order.office && order.status !== "PLACED"
+          ? "The customer is told right away. Give the parcel back, and their money if they paid."
+          : order.driver
+            ? "The customer and the driver are told right away."
+            : "The customer is told right away."
+      }
       footer={
         <>
           <Button onClick={onClose}>Keep order</Button>
@@ -86,7 +94,7 @@ function CancelModal({ order, onClose, onDone }: { order: Order; onClose: () => 
       }
     >
       <Field label="Why?" hint="The customer sees these words in the app.">
-        <Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: the restaurant is closed today" />
+        <Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={order.kind === "food" ? "For example: the restaurant is closed today" : "For example: we can't send this kind of item"} />
       </Field>
     </Modal>
   );
@@ -118,20 +126,34 @@ export function OrderDetailView() {
     },
   });
 
+  const step = useMutation({
+    mutationFn: async (action: "receive" | "send") => (await api.post<Order>(`orders/${id}/${action}`)).data,
+    onSuccess: (o, action) => {
+      toast.success(action === "receive" ? "Parcel received" : "Looking for a driver", {
+        description: action === "receive" ? "We told the customer. Send it when you are ready." : "Drivers near your office see it now.",
+      });
+      update(o);
+    },
+    onError: (e: Error) => {
+      toast.error("Not saved", { description: e.message });
+      void q.refetch();
+    },
+  });
+
   if (q.error && !q.data) return <Card><ErrorState error={q.error} onRetry={() => q.refetch()} /></Card>;
   const o = q.data;
   if (!o) return <LogoLoader label="Loading order…" fullPage />;
 
   const status = orderStatus(o.status, o.kind);
   const markers: MapMarker[] = [
-    { id: "p", lat: o.pickup.lat, lng: o.pickup.lng, color: "#17784f", tooltip: o.kind === "food" ? "Restaurant" : "Pick-up" },
+    { id: "p", lat: o.pickup.lat, lng: o.pickup.lng, color: "#17784f", tooltip: o.kind === "food" ? "Restaurant" : o.office ? "Our office" : "Pick-up" },
     ...(o.dropoff ? [{ id: "d", lat: o.dropoff.lat, lng: o.dropoff.lng, color: "#c42b2b", tooltip: "Delivery" }] : []),
   ];
-  const facts: [string, ReactNode][] = [[o.kind === "rental" ? "Meet at" : "Pick up from", o.pickup.address]];
+  const facts: [string, ReactNode][] = [[o.kind === "rental" ? "Meet at" : o.office ? "Our office" : "Pick up from", o.pickup.address]];
   if (o.dropoff) facts.push(["Deliver to", o.dropoff.address]);
   if (o.details.directions) facts.push(["Directions", o.details.directions]);
   if (o.kind === "rental") facts.push(["Vehicle", rideTypeLabel(o.vehicleType)], ["Length", lengthText(o.details)], ["Starts", dateTime(o.startsAt)], ["Ends", dateTime(o.endsAt)]);
-  if (o.kind === "parcel") facts.push(["Sending", `${o.details.category}, ${o.details.size}${o.details.fragile ? ", can break easily" : ""}`], ["Who pays", o.details.payer === "receiver" ? "The receiver" : "The sender"]);
+  if (o.kind === "parcel") facts.push(["Sending", `${o.details.category}, ${o.details.size}${o.details.fragile ? ", can break easily" : ""}`], ["Who pays", o.details.payer === "receiver" ? "The receiver, at delivery" : o.office ? "The sender, at our office" : "The sender, at pick-up"]);
   if (o.distanceMeters) facts.push(["Distance", km(o.distanceMeters)]);
   if (o.code) facts.push(["Customer's code", o.code]);
   if (o.note) facts.push(["Customer's note", o.note]);
@@ -139,8 +161,8 @@ export function OrderDetailView() {
 
   return (
     <>
-      <Link href="/orders" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg md:hidden">
-        <ArrowLeft className="size-4" /> All orders
+      <Link href={KIND_PAGES[o.kind].href} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+        <ArrowLeft className="size-4" /> {KIND_PAGES[o.kind].label}
       </Link>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3">{KIND_LABELS[o.kind]} order <Badge tone={status.tone} dot>{status.label}</Badge></span>}
@@ -149,7 +171,28 @@ export function OrderDetailView() {
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-6">
-          {o.status === "PLACED" && (
+          {o.office && (o.status === "PLACED" || o.status === "AT_OFFICE") && (
+            <Card className="border-danger/50">
+              <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[17px] font-semibold">{o.status === "PLACED" ? `The customer brings this to ${o.office.name}` : "Ready to send"}</h2>
+                  <p className="mt-1 text-sm text-muted">
+                    {o.status === "AT_OFFICE"
+                      ? "Press Send and we look for a driver near your office. The driver collects it from you and takes it to the receiver."
+                      : o.details.payer === "receiver"
+                        ? "When you have it, check it and press We have it. The receiver pays at delivery, so don't take money now."
+                        : `When you have it, check it, take ${money(o.total.amount)} in cash and press We have it.`}
+                  </p>
+                </div>
+                {o.status === "PLACED" ? (
+                  <Button variant="success" loading={step.isPending} onClick={() => step.mutate("receive")}>We have it</Button>
+                ) : (
+                  <Button variant="success" loading={step.isPending} onClick={() => step.mutate("send")}>Send with a driver</Button>
+                )}
+              </div>
+            </Card>
+          )}
+          {o.status === "PLACED" && o.kind === "food" && (
             <Card className="border-danger/50">
               <div className="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div className="min-w-0 flex-1">
@@ -204,7 +247,7 @@ export function OrderDetailView() {
             <dl className="space-y-2.5 p-5">
               {o.kind === "food" && <MoneyRow label="Dishes (driver pays the restaurant)" value={o.goodsTotal.amount} />}
               {o.kind === "food" && <MoneyRow label="Delivery" value={o.price.amount} />}
-              <MoneyRow label="Customer pays in cash" value={o.total.amount} strong />
+              <MoneyRow label={o.kind === "parcel" && o.details.payer === "receiver" ? "Receiver pays in cash" : "Customer pays in cash"} value={o.total.amount} strong />
               <div className="space-y-2.5 border-t border-border pt-2.5">
                 <MoneyRow label="Magic Ride's share" value={o.commission.amount} />
                 <MoneyRow label="Driver earns" value={o.earnings.amount} />

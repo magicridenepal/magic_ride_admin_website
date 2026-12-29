@@ -1,7 +1,7 @@
 # Magic Ride Admin
 
 Operations console for the Magic Ride ride-hailing platform, built on the
-[Magic Ride API](https://web-production-76894.up.railway.app/api/v1/docs) admin endpoints.
+[Magic Ride API](https://core.magicridenepal.com/api/v1/docs) admin endpoints.
 
 ## Getting started
 
