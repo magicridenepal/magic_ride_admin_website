@@ -3,7 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, MapPin, Phone, Siren } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
 import { useCursorList } from "@/lib/hooks";
@@ -20,12 +21,23 @@ import { escapeHtml, MapView, type MapMarker } from "@/components/map-view";
 export function SosView() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<"open" | "resolved" | "all">("open");
+  // A notification opens this page on one of them, whatever has been done about it since
+  const alertId = useSearchParams().get("alert");
+  const [opened, setOpened] = useState<string | null>(null);
+  if (alertId !== opened) {
+    setOpened(alertId);
+    if (alertId) setStatus("all");
+  }
   const list = useCursorList<AnyRecord>("sos", { status: status === "all" ? "" : status }, { limit: 50, refetchInterval: 15_000 });
   const [resolving, setResolving] = useState<AnyRecord | null>(null);
   const [notes, setNotes] = useState("");
   const [focused, setFocused] = useState<string | null>(null);
 
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
+  const openedIsShown = !!alertId && items.some((s) => sosMap.id(s) === alertId);
+  useEffect(() => {
+    if (openedIsShown) document.getElementById("opened-item")?.scrollIntoView({ block: "nearest" });
+  }, [openedIsShown, alertId]);
   const markers: MapMarker[] = useMemo(
     () =>
       items
@@ -97,7 +109,8 @@ export function SosView() {
                     key={id}
                     onMouseEnter={() => setFocused(id)}
                     onMouseLeave={() => setFocused(null)}
-                    className={cx("p-4 transition-colors", focused === id && "bg-surface-2/60")}
+                    id={id === alertId ? "opened-item" : undefined}
+                    className={cx("p-4 transition-colors", id === alertId ? "bg-primary-soft" : focused === id && "bg-surface-2/60")}
                   >
                     <div className="flex items-start gap-3">
                       <span

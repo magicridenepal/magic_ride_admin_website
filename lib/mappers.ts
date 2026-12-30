@@ -46,6 +46,11 @@ export const userMap = {
   name: (u: unknown) => str(u, "fullName", "full_name", "name"),
   phone: (u: unknown) => str(u, "phone", "phoneNumber"),
   email: (u: unknown) => str(u, "email"),
+  gender: (u: unknown) => {
+    const g = str(u, "gender");
+    return g ? g[0].toUpperCase() + g.slice(1) : undefined;
+  },
+  birthDate: (u: unknown) => str(u, "dateOfBirth"),
   role: (u: unknown) => str(u, "role", "roles.0", "type"),
   status: (u: unknown) => str(u, "status", "state"),
   avatar: (u: unknown) => str(u, "photoUrl", "avatarUrl", "photo.url"),

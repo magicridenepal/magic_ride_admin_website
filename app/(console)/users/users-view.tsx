@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, Search, ShieldCheck, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
@@ -19,6 +19,7 @@ const BLOCK_PRESETS = ["Fraudulent activity", "Abusive behaviour reported", "Rep
 
 export function UsersView() {
   const qc = useQueryClient();
+  const router = useRouter();
   // ?q= lets the global search open this list pre-filtered
   const urlQ = useSearchParams().get("q") ?? "";
   const [q, setQ] = useState(urlQ);
@@ -60,6 +61,15 @@ export function UsersView() {
       cell: (u) => <PersonCell name={userMap.name(u)} sub={userMap.phone(u) ?? userMap.email(u)} avatar={userMap.avatar(u)} />,
     },
     { key: "email", header: "Email", cell: (u) => userMap.email(u) ?? <span className="text-subtle">—</span> },
+    { key: "gender", header: "Gender", cell: (u) => userMap.gender(u) ?? <span className="text-subtle">—</span> },
+    {
+      key: "birthday",
+      header: "Date of birth",
+      cell: (u) => {
+        const date = userMap.birthDate(u);
+        return date ? <span className="whitespace-nowrap">{dateOnly(date)}</span> : <span className="text-subtle">—</span>;
+      },
+    },
     {
       key: "role",
       header: "Type",
@@ -122,6 +132,7 @@ export function UsersView() {
           error={list.error}
           onRetry={() => list.refetch()}
           rowKey={(u, i) => userMap.id(u) ?? String(i)}
+          onRowClick={(u) => router.push(`/users/${userMap.id(u)}`)}
         />
         <CursorPager page={list.page} hasNext={list.hasNext} onNext={list.next} onPrev={list.prev} count={list.data?.items.length} loading={list.isFetching} />
       </Card>
