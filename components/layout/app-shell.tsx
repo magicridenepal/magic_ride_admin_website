@@ -1,6 +1,6 @@
 "use client";
 
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, LogOut, Menu, RefreshCw, ShieldCheck, WifiOff, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
@@ -14,6 +14,7 @@ import { getOrderCounts, type OrderCounts } from "@/lib/orders";
 import { LogoSpinner } from "@/components/ui/logo-spinner";
 import { CommandSearch } from "./command-search";
 import { NAV } from "./nav";
+import { NotificationBell, useLatestNotices } from "./notification-bell";
 import { RentalAlerts } from "./rental-alerts";
 
 function useOpenSosCount() {
@@ -29,12 +30,12 @@ function useOpenSosCount() {
  * Alerts staff on any page when a new SOS arrives: a toast with a "View" action and the
  * open count in the browser tab title, so a backgrounded tab still shows it.
  */
-function useSosAlerts(count: number | undefined) {
+function useSosAlerts(count: number | undefined, popUp: boolean) {
   const router = useRouter();
   const prev = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (count === undefined) return;
-    if (prev.current !== undefined && count > prev.current) {
+    if (popUp && prev.current !== undefined && count > prev.current) {
       const added = count - prev.current;
       toast.error(added === 1 ? "New SOS alert" : `${added} new SOS alerts`, {
         description: "A rider or driver has asked for help. Please check now.",
@@ -43,7 +44,7 @@ function useSosAlerts(count: number | undefined) {
       });
     }
     prev.current = count;
-  }, [count, router]);
+  }, [count, popUp, router]);
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = count ? `(${count >= 100 ? "99+" : count}) ${base}` : base;
@@ -62,12 +63,12 @@ function useOrderCounts() {
   });
 }
 
-function useOrderAlerts(count: number | undefined) {
+function useOrderAlerts(count: number | undefined, popUp: boolean) {
   const router = useRouter();
   const prev = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (count === undefined) return;
-    if (prev.current !== undefined && count > prev.current) {
+    if (popUp && prev.current !== undefined && count > prev.current) {
       toast.warning("New food order", {
         description: "Call the restaurant and confirm it within 15 minutes.",
         duration: 15_000,
@@ -75,7 +76,7 @@ function useOrderAlerts(count: number | undefined) {
       });
     }
     prev.current = count;
-  }, [count, router]);
+  }, [count, popUp, router]);
 }
 
 const subscribeOnline = (cb: () => void) => {
@@ -87,10 +88,13 @@ const subscribeOnline = (cb: () => void) => {
   };
 };
 
+/** Not the small checks the bell makes every few seconds. */
+const VISIBLE = { predicate: (q: Query) => !q.meta?.quiet };
+
 /** Logo spinner while anything refreshes in the background, a refresh-all button, and an offline warning. */
 function SyncStatus() {
   const qc = useQueryClient();
-  const fetching = useIsFetching();
+  const fetching = useIsFetching(VISIBLE);
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   if (!online) {
     return (
@@ -139,7 +143,7 @@ function Breadcrumb() {
 
 /** Thin animated bar under the header while data loads. */
 function TopProgress() {
-  const fetching = useIsFetching();
+  const fetching = useIsFetching(VISIBLE);
   return (
     <div
       className={cx(
@@ -310,12 +314,14 @@ function UserMenu() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: sosCount } = useOpenSosCount(); // same query as the sidebar badge (shared cache)
-  useSosAlerts(sosCount);
-  useOrderAlerts(useOrderCounts().data?.toConfirm);
+  // The bell says all of this. Only if it can't be reached do the counters speak up, so no SOS is ever missed.
+  const bellDown = useLatestNotices().isError;
+  useSosAlerts(sosCount, bellDown);
+  useOrderAlerts(useOrderCounts().data?.toConfirm, bellDown);
 
   return (
     <div className="flex min-h-screen">
-      <RentalAlerts />
+      {bellDown && <RentalAlerts />}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 lg:block">
         <Sidebar />
       </aside>
@@ -353,6 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-1">
             <SyncStatus />
+            <NotificationBell />
             <UserMenu />
           </div>
           <TopProgress />

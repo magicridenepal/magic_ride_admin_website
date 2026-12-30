@@ -2,7 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCircle2, MapPin, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type AnyRecord } from "@/lib/api";
 import { useCursorList } from "@/lib/hooks";
@@ -33,9 +34,20 @@ const STATUS_COLOR: Record<string, string> = { open: "#e58a00", added: "#12805c"
 export function PlacesView() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status | "all">("open");
+  // A notification opens this page on one of them, whatever has been done about it since
+  const placeId = useSearchParams().get("place");
+  const [opened, setOpened] = useState<string | null>(null);
+  if (placeId !== opened) {
+    setOpened(placeId);
+    if (placeId) setStatus("all");
+  }
   const [focused, setFocused] = useState<string | null>(null);
   const list = useCursorList<AnyRecord>("place-reports", { status: status === "all" ? "" : status }, { limit: 50 });
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
+  const openedIsShown = !!placeId && items.some((p) => place.id(p) === placeId);
+  useEffect(() => {
+    if (openedIsShown) document.getElementById("opened-item")?.scrollIntoView({ block: "nearest" });
+  }, [openedIsShown, placeId]);
 
   const markers: MapMarker[] = useMemo(
     () =>
@@ -105,7 +117,8 @@ export function PlacesView() {
                     key={id}
                     onMouseEnter={() => setFocused(id)}
                     onMouseLeave={() => setFocused(null)}
-                    className={cx("p-4 transition-colors", focused === id && "bg-surface-2/60")}
+                    id={id === placeId ? "opened-item" : undefined}
+                    className={cx("p-4 transition-colors", id === placeId ? "bg-primary-soft" : focused === id && "bg-surface-2/60")}
                   >
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">

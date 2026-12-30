@@ -27,7 +27,7 @@ const NEXT: Record<string, { action: string; label: string; done: string; help: 
   ACTIVE: { action: "return", label: "It is returned", done: "Marked as returned", help: "Check that everything is fine, then give the deposit back." },
 };
 
-function BookingModal({ booking, onClose }: { booking: RentalBooking; onClose: () => void }) {
+export function BookingModal({ booking, onClose }: { booking: RentalBooking; onClose: () => void }) {
   const qc = useQueryClient();
   const [b, setB] = useState(booking);
   const [cancelling, setCancelling] = useState(false);
